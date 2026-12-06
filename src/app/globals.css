@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  /* Editorial warm-neutral palette inspired by the OgoBest Boutique UI direction */
+  --color-canvas: #f6f4f0;
+  --color-surface: #ffffff;
+  --color-surface-muted: #ece8e1;
+  --color-ink: #111111;
+  --color-ink-muted: #6e6a63;
+  --color-border-subtle: #ded9d0;
+  --color-accent: #111111;
+  --color-accent-foreground: #ffffff;
+
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
+  }
+}

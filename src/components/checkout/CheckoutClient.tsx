@@ -1,0 +1,965 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useState, useSyncExternalStore } from "react";
+import {
+  Accessibility,
+  ArrowRight,
+  Building2,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  CreditCard,
+  MapPin,
+  MessageCircle,
+  Package,
+  ShieldCheck,
+  ShoppingBag,
+  Store,
+  Truck,
+} from "lucide-react";
+import { STORE_INFO } from "@/lib/constants/store";
+import {
+  DEFAULT_BANK_TRANSFER,
+  DELIVERY_ZONES,
+  getDeliveryFeeKobo,
+} from "@/lib/constants/checkout";
+import {
+  selectCartSubtotalKobo,
+  useCartStore,
+} from "@/lib/store/cart-store";
+import { useOrderStore } from "@/lib/store/order-store";
+import { formatNaira } from "@/lib/utils/currency";
+import { buildTransferProofWhatsAppUrl } from "@/lib/utils/whatsapp";
+import {
+  checkoutFormSchema,
+  type CheckoutFormValues,
+} from "@/lib/validation/checkout";
+import type {
+  DeliveryZone,
+  FulfillmentType,
+  Order,
+  PaymentMethod,
+} from "@/types/store";
+
+const emptySubscribe = () => () => {};
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+function generateOrderCode(): string {
+  const year = new Date().getFullYear();
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  return `OGB-${year}-${suffix}`;
+}
+
+export function CheckoutClient() {
+  const isClient = useIsClient();
+  const items = useCartStore((state) => state.items);
+  const subtotalKobo = useCartStore(selectCartSubtotalKobo);
+  const clearCart = useCartStore((state) => state.clearCart);
+  const saveOrder = useOrderStore((state) => state.saveOrder);
+
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [fulfillmentType, setFulfillmentType] =
+    useState<FulfillmentType>("delivery");
+  const [deliveryZone, setDeliveryZone] =
+    useState<DeliveryZone>("enugu_metro");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryNote, setDeliveryNote] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("paystack");
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<keyof CheckoutFormValues, string>>
+  >({});
+  const [submittedOrder, setSubmittedOrder] = useState<Order | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const deliveryFeeKobo = getDeliveryFeeKobo(fulfillmentType, deliveryZone);
+  const totalKobo = subtotalKobo + deliveryFeeKobo;
+
+  function handleFulfillmentChange(nextType: FulfillmentType) {
+    setFulfillmentType(nextType);
+    if (nextType === "delivery" && paymentMethod === "pay_on_pickup") {
+      setPaymentMethod("paystack");
+    }
+    setFieldErrors((prev) => ({ ...prev, paymentMethod: undefined }));
+  }
+
+  function handleCopy(value: string, key: string) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    }
+  }
+
+  function handlePlaceOrder(event: React.FormEvent) {
+    event.preventDefault();
+    if (items.length === 0) return;
+
+    const parsed = checkoutFormSchema.safeParse({
+      fullName,
+      phone,
+      email,
+      fulfillmentType,
+      deliveryZone,
+      deliveryAddress,
+      deliveryNote,
+      paymentMethod,
+    });
+
+    if (!parsed.success) {
+      const nextErrors: Partial<Record<keyof CheckoutFormValues, string>> = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0] as keyof CheckoutFormValues | undefined;
+        if (key && !nextErrors[key]) {
+          nextErrors[key] = issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      return;
+    }
+
+    setFieldErrors({});
+    const now = new Date().toISOString();
+    const orderCode = generateOrderCode();
+    const selectedZoneInfo = DELIVERY_ZONES.find((z) => z.id === deliveryZone);
+
+    const paymentStatus =
+      paymentMethod === "paystack"
+        ? "pending"
+        : paymentMethod === "bank_transfer"
+          ? "awaiting_transfer"
+          : "pay_on_pickup";
+
+    const initialLocation =
+      fulfillmentType === "pickup"
+        ? "OgoBest Boutique, Ogbete Main Market, Holy Ghost Park, Enugu"
+        : "Order received at OgoBest Boutique, Enugu";
+
+    const newOrder: Order = {
+      id: orderCode.toLowerCase(),
+      orderCode,
+      customer: {
+        fullName: parsed.data.fullName,
+        phone: parsed.data.phone,
+        email: parsed.data.email || undefined,
+      },
+      fulfillmentType,
+      deliveryZone: fulfillmentType === "delivery" ? deliveryZone : undefined,
+      deliveryAddress:
+        fulfillmentType === "delivery"
+          ? [parsed.data.deliveryAddress, parsed.data.deliveryNote]
+              .filter(Boolean)
+              .join(" — ")
+          : undefined,
+      items: items.map((item) => ({
+        productId: item.productId,
+        slug: item.slug,
+        name: item.name,
+        imageUrl: item.imageUrl,
+        sku: item.sku,
+        size: item.size,
+        color: item.color,
+        unitPriceKobo: item.unitPriceKobo,
+        quantity: item.quantity,
+      })),
+      subtotalKobo,
+      deliveryFeeKobo,
+      totalKobo,
+      paymentMethod,
+      paymentStatus,
+      trackingStatus: "order_placed",
+      currentLocation: initialLocation,
+      estimatedDelivery:
+        fulfillmentType === "pickup"
+          ? "Ready during store hours (Mon–Sat, 8:00 AM–4:00 PM)"
+          : selectedZoneInfo?.eta,
+      trackingHistory: [
+        {
+          status: "order_placed",
+          title: "Order Placed",
+          location: initialLocation,
+          note:
+            paymentMethod === "bank_transfer"
+              ? "Awaiting bank transfer confirmation via WhatsApp."
+              : paymentMethod === "pay_on_pickup"
+                ? "Reserved for Pay on Pickup at Ogbete Main Market."
+                : "Order created; ready for Paystack payment verification.",
+          timestamp: now,
+        },
+      ],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    saveOrder(newOrder);
+    clearCart();
+    setSubmittedOrder(newOrder);
+  }
+
+  // Confirmation View
+  if (submittedOrder) {
+    const transferWhatsAppUrl = buildTransferProofWhatsAppUrl({
+      orderCode: submittedOrder.orderCode,
+      totalKobo: submittedOrder.totalKobo,
+      customerName: submittedOrder.customer.fullName,
+    });
+
+    return (
+      <main className="bg-surface">
+        <section className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-10">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-10">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-emerald-700 shadow-xs">
+              <CheckCircle2 className="h-4 w-4" />
+              Order Placed Successfully
+            </div>
+            <h1 className="mt-4 font-sans text-3xl font-extrabold tracking-tight text-[#111111] sm:text-4xl">
+              Thank You, {submittedOrder.customer.fullName}
+            </h1>
+            <p className="mt-2 text-sm text-[#5D5952]">
+              Save your Order Code below together with your phone number (
+              <span className="font-medium text-[#111111]">
+                {submittedOrder.customer.phone}
+              </span>
+              ) to track your order and delivery status.
+            </p>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-10">
+          <div className="space-y-6">
+            {/* Order Code Banner */}
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] p-6 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-[11px] font-semibold tracking-[0.2em] text-[#6E6A63] uppercase">
+                  ORDER REFERENCE
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold text-[#111111]">
+                  {submittedOrder.orderCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopy(submittedOrder.orderCode, "orderCode")
+                }
+                className="inline-flex items-center gap-2 self-start rounded-full border border-[#DED9D0] bg-white px-4 py-2 text-xs font-semibold text-[#111111] transition hover:border-[#111111] sm:self-auto"
+              >
+                {copiedKey === "orderCode" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-700" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Code
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Payment Method Specific Next Steps */}
+            {submittedOrder.paymentMethod === "bank_transfer" && (
+              <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+                <h2 className="font-sans text-lg font-bold text-[#111111]">
+                  Complete Your Bank Transfer
+                </h2>
+                <p className="mt-1 text-xs text-[#5D5952] sm:text-sm">
+                  Transfer{" "}
+                  <span className="font-bold text-[#111111]">
+                    {formatNaira(submittedOrder.totalKobo)}
+                  </span>{" "}
+                  to the account below and tap the WhatsApp button to send your
+                  receipt.
+                </p>
+
+                <div className="mt-4 grid gap-3 rounded-xl bg-[#F7F5F2] p-4 sm:grid-cols-3">
+                  <div>
+                    <p className="text-[11px] text-[#6E6A63] uppercase">Bank</p>
+                    <p className="mt-0.5 text-xs font-semibold text-[#111111]">
+                      {DEFAULT_BANK_TRANSFER.bankName}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-[#6E6A63] uppercase">
+                      Account Name
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-[#111111]">
+                      {DEFAULT_BANK_TRANSFER.accountName}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between sm:block">
+                    <div>
+                      <p className="text-[11px] text-[#6E6A63] uppercase">
+                        Account Number
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-[#111111]">
+                        {DEFAULT_BANK_TRANSFER.accountNumber}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopy(
+                          DEFAULT_BANK_TRANSFER.accountNumber,
+                          "acct",
+                        )
+                      }
+                      className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#111111] underline"
+                    >
+                      {copiedKey === "acct" ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                </div>
+
+                <a
+                  href={transferWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#111111] px-6 py-3 text-xs font-semibold text-white transition hover:bg-[#2A2A2A]"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Send Transfer Proof on WhatsApp
+                </a>
+              </div>
+            )}
+
+            {submittedOrder.paymentMethod === "paystack" && (
+              <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+                <h2 className="font-sans text-lg font-bold text-[#111111]">
+                  Paystack Payment Preview (Phase 4 UI)
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#5D5952] sm:text-sm">
+                  Your order is saved with total{" "}
+                  <span className="font-bold text-[#111111]">
+                    {formatNaira(submittedOrder.totalKobo)}
+                  </span>
+                  . Live Paystack popup &amp; webhook verification will activate
+                  in Phase 6 once your Paystack keys are added to{" "}
+                  <code>.env.local</code>.
+                </p>
+              </div>
+            )}
+
+            {submittedOrder.paymentMethod === "pay_on_pickup" && (
+              <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+                <h2 className="font-sans text-lg font-bold text-[#111111]">
+                  Reserved for In-Store Pickup
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#5D5952] sm:text-sm">
+                  Visit{" "}
+                  <span className="font-semibold text-[#111111]">
+                    {STORE_INFO.address.full}
+                  </span>{" "}
+                  during opening hours ({STORE_INFO.hours.summary}) and share
+                  your Order Code{" "}
+                  <span className="font-mono font-bold text-[#111111]">
+                    {submittedOrder.orderCode}
+                  </span>{" "}
+                  to pay{" "}
+                  <span className="font-bold text-[#111111]">
+                    {formatNaira(submittedOrder.totalKobo)}
+                  </span>{" "}
+                  at pickup.
+                </p>
+              </div>
+            )}
+
+            {/* Items Summary */}
+            <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+              <h3 className="text-xs font-bold tracking-wider text-[#111111] uppercase">
+                Order Summary
+              </h3>
+              <ul className="mt-4 divide-y divide-[#ECE8E1]">
+                {submittedOrder.items.map((item) => (
+                  <li
+                    key={item.sku}
+                    className="flex items-center justify-between gap-4 py-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="relative h-14 w-12 overflow-hidden rounded-lg bg-[#EFEDE8]">
+                        <Image
+                          src={item.imageUrl}
+                          alt={item.name}
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold text-[#111111] sm:text-sm">
+                          {item.name}
+                        </p>
+                        <p className="text-xs text-[#6E6A63]">
+                          {item.color} · Size {item.size} × {item.quantity}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-semibold text-[#111111] sm:text-sm">
+                      {formatNaira(item.unitPriceKobo * item.quantity)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 space-y-1.5 border-t border-[#ECE8E1] pt-4 text-xs sm:text-sm">
+                <div className="flex justify-between text-[#6E6A63]">
+                  <span>Subtotal</span>
+                  <span>{formatNaira(submittedOrder.subtotalKobo)}</span>
+                </div>
+                <div className="flex justify-between text-[#6E6A63]">
+                  <span>
+                    {submittedOrder.fulfillmentType === "pickup"
+                      ? "In-Store Pickup"
+                      : "Delivery Fee"}
+                  </span>
+                  <span>
+                    {submittedOrder.deliveryFeeKobo === 0
+                      ? "Free"
+                      : formatNaira(submittedOrder.deliveryFeeKobo)}
+                  </span>
+                </div>
+                <div className="flex justify-between pt-2 text-base font-bold text-[#111111]">
+                  <span>Total</span>
+                  <span>{formatNaira(submittedOrder.totalKobo)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href={`/orders/${submittedOrder.id}`}
+                className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-6 py-3 text-xs font-semibold text-white transition hover:bg-[#2A2A2A]"
+              >
+                Track This Order Live
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                href="/shop"
+                className="inline-flex items-center rounded-full border border-[#DED9D0] px-6 py-3 text-xs font-semibold text-[#111111] transition hover:border-[#111111]"
+              >
+                Continue Shopping
+              </Link>
+              <Link
+                href="/visit-us"
+                className="inline-flex items-center rounded-full border border-[#DED9D0] px-6 py-3 text-xs font-semibold text-[#111111] transition hover:border-[#111111]"
+              >
+                Store Directions &amp; Hours
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  // Hydrating / Empty Bag State
+  if (isClient && items.length === 0) {
+    return (
+      <main className="bg-surface">
+        <section className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-10">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+            <p className="text-[11px] font-semibold tracking-[0.2em] text-[#6E6A63] uppercase">
+              CHECKOUT
+            </p>
+            <h1 className="mt-2 font-sans text-3xl font-extrabold text-[#111111]">
+              Your Shopping Bag
+            </h1>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-2xl px-4 py-20 text-center">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7F5F2] text-[#6E6A63]">
+            <ShoppingBag className="h-7 w-7" />
+          </div>
+          <h2 className="mt-5 font-sans text-xl font-bold text-[#111111]">
+            Your bag is currently empty
+          </h2>
+          <p className="mt-2 text-sm text-[#6E6A63]">
+            Add your favorite pieces from Women&apos;s Wear, Men&apos;s Wear,
+            Shoes, Bags, or Accessories before checking out.
+          </p>
+          <Link
+            href="/shop"
+            className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#111111] px-7 py-3 text-xs font-semibold text-white transition hover:bg-[#2A2A2A]"
+          >
+            Explore Collection
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="bg-surface">
+      {/* Header Band */}
+      <section className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-8 sm:py-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 text-xs text-[#6E6A63]"
+          >
+            <Link href="/" className="hover:text-[#111111]">
+              Home
+            </Link>
+            <span>/</span>
+            <Link href="/shop" className="hover:text-[#111111]">
+              Shop
+            </Link>
+            <span>/</span>
+            <span className="font-medium text-[#111111]">Checkout</span>
+          </nav>
+
+          <h1 className="mt-3 font-sans text-3xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-4xl">
+            Checkout
+          </h1>
+          <p className="mt-1.5 text-xs text-[#5D5952] sm:text-sm">
+            Complete your order for Enugu / nationwide delivery or free pickup at
+            Ogbete Main Market.
+          </p>
+        </div>
+      </section>
+
+      {/* Main Two-Column Checkout Grid */}
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10">
+        <form
+          onSubmit={handlePlaceOrder}
+          noValidate
+          className="grid gap-8 lg:grid-cols-12 lg:items-start"
+        >
+          {/* Left Column: Customer, Fulfillment & Payment Cards */}
+          <div className="space-y-6 lg:col-span-7">
+            {/* 1. Contact Details Card */}
+            <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+              <div className="flex items-center justify-between">
+                <h2 className="font-sans text-base font-bold text-[#111111]">
+                  1. Contact Information
+                </h2>
+                <span className="text-[11px] font-medium text-[#6E6A63]">
+                  Guest checkout — no account required
+                </span>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="fullName"
+                    className="block text-xs font-semibold text-[#111111]"
+                  >
+                    Full Name *
+                  </label>
+                  <input
+                    id="fullName"
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Chidinma Okafor"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
+                  />
+                  {fieldErrors.fullName && (
+                    <p className="mt-1 text-xs text-rose-700">
+                      {fieldErrors.fullName}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="phone"
+                    className="block text-xs font-semibold text-[#111111]"
+                  >
+                    Phone / WhatsApp Number *
+                  </label>
+                  <input
+                    id="phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="e.g. 0803 123 4567"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-[#6E6A63]">
+                    Used for delivery updates &amp; order tracking lookup.
+                  </p>
+                  {fieldErrors.phone && (
+                    <p className="mt-1 text-xs text-rose-700">
+                      {fieldErrors.phone}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="email"
+                    className="block text-xs font-semibold text-[#111111]"
+                  >
+                    Email Address{" "}
+                    {paymentMethod === "paystack" ? "*" : "(Optional)"}
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
+                  />
+                  {fieldErrors.email && (
+                    <p className="mt-1 text-xs text-rose-700">
+                      {fieldErrors.email}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Fulfillment Method Card */}
+            <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+              <h2 className="font-sans text-base font-bold text-[#111111]">
+                2. Delivery or In-Store Pickup
+              </h2>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => handleFulfillmentChange("delivery")}
+                  className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+                    fulfillmentType === "delivery"
+                      ? "border-[#111111] bg-[#F7F5F2]"
+                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                  }`}
+                >
+                  <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                  <div>
+                    <p className="text-xs font-bold text-[#111111]">
+                      Delivery to Address
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#6E6A63]">
+                      Enugu rider or interstate waybill
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleFulfillmentChange("pickup")}
+                  className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+                    fulfillmentType === "pickup"
+                      ? "border-[#111111] bg-[#F7F5F2]"
+                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                  }`}
+                >
+                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                  <div>
+                    <p className="text-xs font-bold text-[#111111]">
+                      In-Store Pickup (Free)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#6E6A63]">
+                      Ogbete Main Market, Enugu
+                    </p>
+                  </div>
+                </button>
+              </div>
+
+              {fulfillmentType === "delivery" ? (
+                <div className="mt-5 space-y-4">
+                  <div>
+                    <p className="text-xs font-semibold text-[#111111]">
+                      Select Delivery Zone
+                    </p>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                      {DELIVERY_ZONES.map((zone) => {
+                        const isSelected = deliveryZone === zone.id;
+                        return (
+                          <button
+                            key={zone.id}
+                            type="button"
+                            onClick={() => setDeliveryZone(zone.id)}
+                            className={`rounded-xl border p-3.5 text-left transition ${
+                              isSelected
+                                ? "border-[#111111] bg-[#111111] text-white"
+                                : "border-[#DED9D0] bg-[#F7F5F2] text-[#111111] hover:border-[#111111]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold">
+                                {zone.label}
+                              </span>
+                              <span className="text-xs font-semibold">
+                                {formatNaira(zone.feeKobo)}
+                              </span>
+                            </div>
+                            <p
+                              className={`mt-1 text-[11px] ${
+                                isSelected ? "text-white/80" : "text-[#6E6A63]"
+                              }`}
+                            >
+                              {zone.eta}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="deliveryAddress"
+                      className="block text-xs font-semibold text-[#111111]"
+                    >
+                      Delivery Street Address &amp; Landmark *
+                    </label>
+                    <input
+                      id="deliveryAddress"
+                      type="text"
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="e.g. 14 Chime Avenue, New Haven, Enugu (near..."
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
+                    />
+                    {fieldErrors.deliveryAddress && (
+                      <p className="mt-1 text-xs text-rose-700">
+                        {fieldErrors.deliveryAddress}
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="deliveryNote"
+                      className="block text-xs font-semibold text-[#111111]"
+                    >
+                      Rider / Waybill Note (Optional)
+                    </label>
+                    <input
+                      id="deliveryNote"
+                      type="text"
+                      value={deliveryNote}
+                      onChange={(e) => setDeliveryNote(e.target.value)}
+                      placeholder="Preferred bus park, call before arrival, gate code..."
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ) : (
+                /* 2x2 Pickup Info Card matching attached design language */
+                <div className="mt-5 grid gap-4 rounded-xl border border-[#ECE8E1] bg-[#F7F5F2] p-4 sm:grid-cols-2">
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                    <div>
+                      <p className="text-[11px] text-[#6E6A63]">
+                        Pickup Address
+                      </p>
+                      <p className="text-xs font-semibold text-[#111111]">
+                        {STORE_INFO.address.street}, {STORE_INFO.address.city}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                    <div>
+                      <p className="text-[11px] text-[#6E6A63]">
+                        Pickup Hours
+                      </p>
+                      <p className="text-xs font-semibold text-[#111111]">
+                        Mon–Sat, 8:00 AM – 4:00 PM
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <Accessibility className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                    <div>
+                      <p className="text-[11px] text-[#6E6A63]">
+                        Accessibility
+                      </p>
+                      <p className="text-xs font-semibold text-[#111111]">
+                        Wheelchair-friendly entrance
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2.5">
+                    <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                    <div>
+                      <p className="text-[11px] text-[#6E6A63]">Pickup Fee</p>
+                      <p className="text-xs font-semibold text-[#111111]">
+                        Free (₦0)
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Payment Method Card */}
+            <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+              <h2 className="font-sans text-base font-bold text-[#111111]">
+                3. Payment Method
+              </h2>
+
+              <div className="mt-4 space-y-3">
+                {/* Paystack */}
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("paystack")}
+                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
+                    paymentMethod === "paystack"
+                      ? "border-[#111111] bg-[#F7F5F2]"
+                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                  }`}
+                >
+                  <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#111111] sm:text-sm">
+                        Pay Online with Paystack
+                      </span>
+                      <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                        Instant
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#6E6A63]">
+                      Pay securely with Debit Card, Bank Transfer, or USSD.
+                    </p>
+                  </div>
+                </button>
+
+                {/* Bank Transfer + WhatsApp */}
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("bank_transfer")}
+                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
+                    paymentMethod === "bank_transfer"
+                      ? "border-[#111111] bg-[#F7F5F2]"
+                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                  }`}
+                >
+                  <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                  <div className="flex-1">
+                    <span className="text-xs font-bold text-[#111111] sm:text-sm">
+                      Direct Bank Transfer + WhatsApp Proof
+                    </span>
+                    <p className="mt-1 text-xs text-[#6E6A63]">
+                      Reserve your items, transfer directly, and send receipt to{" "}
+                      {STORE_INFO.phoneDisplay}.
+                    </p>
+                  </div>
+                </button>
+
+                {/* Pay on Pickup */}
+                <button
+                  type="button"
+                  disabled={fulfillmentType !== "pickup"}
+                  onClick={() => setPaymentMethod("pay_on_pickup")}
+                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
+                    paymentMethod === "pay_on_pickup"
+                      ? "border-[#111111] bg-[#F7F5F2]"
+                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                  } disabled:cursor-not-allowed disabled:opacity-45`}
+                >
+                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                  <div className="flex-1">
+                    <span className="text-xs font-bold text-[#111111] sm:text-sm">
+                      Pay on Pickup (Ogbete Main Market)
+                    </span>
+                    <p className="mt-1 text-xs text-[#6E6A63]">
+                      {fulfillmentType === "pickup"
+                        ? "Pay by cash or transfer when collecting your items at our shop."
+                        : "Switch fulfillment above to In-Store Pickup to enable."}
+                    </p>
+                  </div>
+                </button>
+              </div>
+
+              {fieldErrors.paymentMethod && (
+                <p className="mt-2 text-xs text-rose-700">
+                  {fieldErrors.paymentMethod}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Sticky Order Summary */}
+          <aside className="rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] p-6 lg:sticky lg:top-24 lg:col-span-5">
+            <h2 className="font-sans text-base font-bold text-[#111111]">
+              Order Summary
+            </h2>
+
+            <ul className="mt-4 divide-y divide-[#E4DFD6]">
+              {items.map((item) => (
+                <li key={item.sku} className="flex items-center gap-3.5 py-3.5">
+                  <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-[#EFEDE8]">
+                    <Image
+                      src={item.imageUrl}
+                      alt={item.name}
+                      fill
+                      sizes="56px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-[#111111] sm:text-sm">
+                      {item.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#6E6A63]">
+                      {item.color} · Size {item.size} × {item.quantity}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-[#111111] sm:text-sm">
+                    {formatNaira(item.unitPriceKobo * item.quantity)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-4 space-y-2 border-t border-[#E4DFD6] pt-4 text-xs sm:text-sm">
+              <div className="flex justify-between text-[#5D5952]">
+                <span>Subtotal</span>
+                <span>{formatNaira(subtotalKobo)}</span>
+              </div>
+              <div className="flex justify-between text-[#5D5952]">
+                <span>
+                  {fulfillmentType === "pickup"
+                    ? "In-Store Pickup"
+                    : deliveryZone === "enugu_metro"
+                      ? "Enugu Metro Delivery"
+                      : "Interstate Delivery"}
+                </span>
+                <span>
+                  {deliveryFeeKobo === 0 ? "Free" : formatNaira(deliveryFeeKobo)}
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-[#E4DFD6] pt-3 text-base font-extrabold text-[#111111]">
+                <span>Total</span>
+                <span>{formatNaira(totalKobo)}</span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A]"
+            >
+              Place Order — {formatNaira(totalKobo)}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-[#6E6A63]">
+              <ShieldCheck className="h-4 w-4 text-[#111111]" />
+              <span>Includes live order &amp; delivery tracking</span>
+            </div>
+          </aside>
+        </form>
+      </section>
+    </main>
+  );
+}

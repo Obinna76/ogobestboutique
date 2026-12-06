@@ -1,0 +1,17 @@
+<svg width="800" height="500" viewBox="0 0 800 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg-acc" x1="0" y1="0" x2="800" y2="500" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E8E4DC"/>
+      <stop offset="1" stop-color="#D7D1C5"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg-acc)"/>
+  <rect x="190" y="325" width="420" height="90" rx="10" fill="#B9B2A6"/>
+  <ellipse cx="385" cy="318" rx="145" ry="20" fill="#232323"/>
+  <path d="M270 312C270 220 322 162 402 162C482 162 530 220 530 312H270Z" fill="#181818"/>
+  <path d="M250 312C280 292 340 288 400 296C458 304 510 316 545 322C500 328 415 330 330 326C285 324 260 319 250 312Z" fill="#2A2A2A"/>
+  <circle cx="402" cy="160" r="8" fill="#101010"/>
+  <rect x="470" y="314" width="66" height="32" rx="14" fill="#161616" stroke="#3A3A3A" stroke-width="3"/>
+  <rect x="546" y="314" width="66" height="32" rx="14" fill="#161616" stroke="#3A3A3A" stroke-width="3"/>
+  <path d="M536 326H546" stroke="#3A3A3A" stroke-width="4"/>
+</svg>

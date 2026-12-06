@@ -1,0 +1,12 @@
+import type { Metadata } from "next";
+import { STORE_INFO } from "@/lib/constants/store";
+import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
+
+export const metadata: Metadata = {
+  title: "Admin Dashboard",
+  description: `Manage products, Size x Color inventory, orders, and live delivery tracking for ${STORE_INFO.name}.`,
+};
+
+export default function AdminPage() {
+  return <AdminDashboardClient />;
+}

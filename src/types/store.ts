@@ -1,0 +1,160 @@
+export type CategorySlug =
+  | "womens-wear"
+  | "mens-wear"
+  | "shoes"
+  | "bags"
+  | "accessories";
+
+export interface CategoryInfo {
+  slug: CategorySlug;
+  name: string;
+  description: string;
+}
+
+export interface ProductImage {
+  publicId: string;
+  url: string;
+  alt: string;
+  width?: number;
+  height?: number;
+}
+
+export interface ProductVariant {
+  sku: string;
+  size: string;
+  color: string;
+  colorHex: string;
+  stock: number;
+  imageIndex?: number;
+  priceOverrideKobo?: number;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  category: CategorySlug;
+  priceKobo: number;
+  compareAtPriceKobo?: number;
+  images: ProductImage[];
+  variants: ProductVariant[];
+  featured: boolean;
+  isNewArrival: boolean;
+  isPublished: boolean;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CartItem {
+  productId: string;
+  slug: string;
+  name: string;
+  imageUrl: string;
+  sku: string;
+  size: string;
+  color: string;
+  colorHex: string;
+  unitPriceKobo: number;
+  quantity: number;
+  maxStock: number;
+}
+
+export type FulfillmentType = "delivery" | "pickup";
+
+export type DeliveryZone = "enugu_metro" | "interstate";
+
+export type PaymentMethod = "paystack" | "bank_transfer" | "pay_on_pickup";
+
+export type PaymentStatus =
+  | "pending"
+  | "awaiting_transfer"
+  | "paid"
+  | "pay_on_pickup"
+  | "failed"
+  | "refunded";
+
+export type TrackingStatus =
+  | "order_placed"
+  | "payment_confirmed"
+  | "packed"
+  | "dispatched"
+  | "in_transit"
+  | "out_for_delivery"
+  | "ready_for_pickup"
+  | "delivered"
+  | "picked_up"
+  | "cancelled";
+
+export interface TrackingEvent {
+  status: TrackingStatus;
+  title: string;
+  location: string;
+  note?: string;
+  timestamp: string;
+}
+
+export interface CarrierInfo {
+  riderName?: string;
+  riderPhone?: string;
+  courierName?: string;
+  waybillNumber?: string;
+}
+
+export interface OrderCustomer {
+  fullName: string;
+  phone: string;
+  email?: string;
+}
+
+export interface OrderItem {
+  productId: string;
+  slug: string;
+  name: string;
+  imageUrl: string;
+  sku: string;
+  size: string;
+  color: string;
+  unitPriceKobo: number;
+  quantity: number;
+}
+
+export interface Order {
+  id: string;
+  orderCode: string;
+  customer: OrderCustomer;
+  fulfillmentType: FulfillmentType;
+  deliveryZone?: DeliveryZone;
+  deliveryAddress?: string;
+  items: OrderItem[];
+  subtotalKobo: number;
+  deliveryFeeKobo: number;
+  totalKobo: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  paystackReference?: string;
+  trackingStatus: TrackingStatus;
+  currentLocation: string;
+  carrierInfo?: CarrierInfo;
+  estimatedDelivery?: string;
+  trackingHistory: TrackingEvent[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BankTransferDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+}
+
+export interface StoreSettings {
+  storeName: string;
+  whatsappNumber: string;
+  enuguDeliveryFeeKobo: number;
+  interstateDeliveryFeeKobo: number;
+  bankTransfer: BankTransferDetails;
+  announcementBanner?: string;
+  isStoreOpen: boolean;
+}

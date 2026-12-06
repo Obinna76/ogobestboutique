@@ -1,0 +1,438 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  Bell,
+  Calendar,
+  ChevronLeft,
+  CreditCard,
+  ExternalLink,
+  Image as ImageIcon,
+  LayoutGrid,
+  Menu,
+  Package,
+  Settings,
+  ShoppingBag,
+  ShoppingCart,
+  Store,
+  Users,
+  X,
+} from "lucide-react";
+import { STORE_INFO } from "@/lib/constants/store";
+import { useAdminStore } from "@/lib/store/admin-store";
+import { useOrderStore } from "@/lib/store/order-store";
+import { formatNaira } from "@/lib/utils/currency";
+import { AdminOverview } from "@/components/admin/AdminOverview";
+import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
+import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
+import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
+
+type AdminTab = "overview" | "orders" | "products" | "customers" | "settings";
+
+const emptySubscribe = () => () => {};
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+export function AdminDashboardClient() {
+  const isClient = useIsClient();
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const products = useAdminStore((state) => state.products);
+  const settings = useAdminStore((state) => state.settings);
+  const updateVariantStock = useAdminStore((state) => state.updateVariantStock);
+  const toggleProductPublished = useAdminStore(
+    (state) => state.toggleProductPublished,
+  );
+  const addProduct = useAdminStore((state) => state.addProduct);
+  const updateSettings = useAdminStore((state) => state.updateSettings);
+
+  const orders = useOrderStore((state) => state.orders);
+  const updatePaymentStatus = useOrderStore(
+    (state) => state.updatePaymentStatus,
+  );
+  const pushTrackingCheckpoint = useOrderStore(
+    (state) => state.pushTrackingCheckpoint,
+  );
+
+  const pendingOrdersCount = useMemo(
+    () =>
+      orders.filter(
+        (o) =>
+          o.paymentStatus === "awaiting_transfer" ||
+          o.paymentStatus === "pending" ||
+          o.trackingStatus === "order_placed",
+      ).length,
+    [orders],
+  );
+
+  // Aggregate unique customers from orders
+  const customers = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        name: string;
+        phone: string;
+        email?: string;
+        ordersCount: number;
+        totalSpentKobo: number;
+      }
+    >();
+
+    for (const order of orders) {
+      const key = order.customer.phone;
+      const existing = map.get(key);
+      if (existing) {
+        existing.ordersCount += 1;
+        existing.totalSpentKobo += order.totalKobo;
+      } else {
+        map.set(key, {
+          name: order.customer.fullName,
+          phone: order.customer.phone,
+          email: order.customer.email,
+          ordersCount: 1,
+          totalSpentKobo: order.totalKobo,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [orders]);
+
+  const todayFormatted = isClient
+    ? new Intl.DateTimeFormat("en-NG", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }).format(new Date())
+    : "Today";
+
+  function handleManageOrder(orderId: string) {
+    setSelectedOrderId(orderId);
+    setActiveTab("orders");
+  }
+
+  function handleSelectTab(tab: AdminTab) {
+    setActiveTab(tab);
+    setMobileNavOpen(false);
+  }
+
+  const navItems: Array<{
+    id: AdminTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
+    { id: "overview", label: "Overview", icon: LayoutGrid },
+    {
+      id: "orders",
+      label: "Orders & Tracking",
+      icon: ShoppingCart,
+      badge: pendingOrdersCount,
+    },
+    { id: "products", label: "Products & Stock", icon: Package },
+    { id: "customers", label: "Customers", icon: Users },
+    { id: "settings", label: "Settings", icon: Settings },
+  ];
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between p-5">
+      <div>
+        {/* Brand Header */}
+        <div className="flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111111] text-xs font-extrabold text-white">
+              OB
+            </span>
+            <div>
+              <p className="font-sans text-sm font-extrabold tracking-wide text-[#111111]">
+                OGOBEST
+              </p>
+              <p className="text-[10px] font-medium text-[#6E6A63]">
+                Store Admin
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            href="/"
+            title="Back to Storefront"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#DED9D0] bg-white text-[#111111] hover:border-[#111111]"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        {/* Main Menu */}
+        <div className="mt-8">
+          <p className="px-3 text-[11px] font-semibold text-[#6E6A63]">
+            Main Menu
+          </p>
+          <ul className="mt-2 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab(item.id)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                      isActive
+                        ? "bg-white text-[#111111] shadow-2xs"
+                        : "text-[#5D5952] hover:bg-white/60 hover:text-[#111111]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </span>
+                    {typeof item.badge === "number" && item.badge > 0 && (
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {/* Sales Channels */}
+        <div className="mt-8">
+          <p className="px-3 text-[11px] font-semibold text-[#6E6A63]">
+            Sales Channels
+          </p>
+          <ul className="mt-2 space-y-1 text-xs font-medium text-[#5D5952]">
+            <li>
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-white/60 hover:text-[#111111]"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                Online Store
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/visit-us"
+                className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-white/60 hover:text-[#111111]"
+              >
+                <Store className="h-4 w-4" />
+                Ogbete Market Shop
+              </Link>
+            </li>
+          </ul>
+        </div>
+
+        {/* Connected Apps */}
+        <div className="mt-8">
+          <p className="px-3 text-[11px] font-semibold text-[#6E6A63]">
+            Integrations
+          </p>
+          <ul className="mt-2 space-y-1.5 px-3 text-xs font-medium text-[#5D5952]">
+            <li className="flex items-center justify-between py-1">
+              <span className="flex items-center gap-2">
+                <CreditCard className="h-3.5 w-3.5 text-[#111111]" />
+                Paystack
+              </span>
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+            </li>
+            <li className="flex items-center justify-between py-1">
+              <span className="flex items-center gap-2">
+                <ImageIcon className="h-3.5 w-3.5 text-[#111111]" />
+                Cloudinary
+              </span>
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      {/* Bottom Login Preview Link */}
+      <div className="mt-8 border-t border-[#E6E1D8] pt-4">
+        <Link
+          href="/admin/login"
+          className="block rounded-xl bg-white/80 px-3 py-2.5 text-center text-xs font-semibold text-[#111111] transition hover:bg-white"
+        >
+          Admin Auth Screen →
+        </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#F7F5F2] p-0 sm:p-4 lg:p-6">
+      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-[1440px] overflow-hidden bg-surface shadow-xs sm:rounded-3xl sm:border sm:border-[#ECE8E1]">
+        {/* Desktop Sidebar */}
+        <aside className="hidden w-64 shrink-0 border-r border-[#ECE8E1] bg-[#F7F5F2]/65 lg:block">
+          {sidebarContent}
+        </aside>
+
+        {/* Mobile Sidebar Drawer */}
+        {mobileNavOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-black/40"
+              onClick={() => setMobileNavOpen(false)}
+            />
+            <aside className="relative z-10 h-full w-64 bg-[#F7F5F2] shadow-xl">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                className="absolute top-4 right-4 rounded-full p-1 text-[#111111]"
+                aria-label="Close sidebar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              {sidebarContent}
+            </aside>
+          </div>
+        )}
+
+        {/* Main Panel */}
+        <div className="flex flex-1 flex-col bg-surface">
+          {/* Top Greeting Bar */}
+          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#ECE8E1] px-5 py-5 sm:px-8">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DED9D0] text-[#111111] lg:hidden"
+                aria-label="Open admin menu"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+
+              <div>
+                <h1 className="font-sans text-lg font-extrabold text-[#111111] sm:text-xl">
+                  Welcome, {STORE_INFO.name}
+                </h1>
+                <p className="text-xs text-[#6E6A63]">
+                  Here&apos;s what&apos;s happening with your Enugu store today
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <div className="hidden items-center gap-2 rounded-full border border-[#ECE8E1] bg-[#F7F5F2] px-3.5 py-1.5 text-xs font-medium text-[#111111] sm:inline-flex">
+                <Calendar className="h-3.5 w-3.5 text-[#6E6A63]" />
+                {todayFormatted}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("orders")}
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#ECE8E1] bg-white text-[#111111] hover:bg-[#F7F5F2]"
+                aria-label="Pending orders notification"
+              >
+                <Bell className="h-4 w-4" />
+                {pendingOrdersCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                    {pendingOrdersCount}
+                  </span>
+                )}
+              </button>
+
+              <Link
+                href="/"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#111111] px-4 text-xs font-semibold text-white transition hover:bg-[#2A2A2A]"
+              >
+                Storefront
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+            </div>
+          </header>
+
+          {/* Active Tab Content */}
+          <div className="flex-1 p-5 sm:p-8">
+            {activeTab === "overview" && (
+              <AdminOverview
+                products={products}
+                orders={orders}
+                onManageOrder={handleManageOrder}
+                onGoToOrders={() => setActiveTab("orders")}
+              />
+            )}
+
+            {activeTab === "orders" && (
+              <AdminOrdersPanel
+                orders={orders}
+                initialSelectedOrderId={selectedOrderId}
+                onUpdatePaymentStatus={updatePaymentStatus}
+                onPushTrackingUpdate={pushTrackingCheckpoint}
+              />
+            )}
+
+            {activeTab === "products" && (
+              <AdminProductsPanel
+                products={products}
+                onUpdateVariantStock={updateVariantStock}
+                onTogglePublished={toggleProductPublished}
+                onAddProduct={addProduct}
+              />
+            )}
+
+            {activeTab === "customers" && (
+              <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+                <h2 className="font-sans text-base font-bold text-[#111111]">
+                  Customers ({customers.length})
+                </h2>
+                <p className="mt-1 text-xs text-[#6E6A63]">
+                  Shoppers aggregated from online &amp; pickup orders.
+                </p>
+
+                <div className="mt-5 overflow-x-auto">
+                  <table className="w-full min-w-[480px] text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-[#ECE8E1] text-[#6E6A63]">
+                        <th className="py-2.5 font-medium">Name</th>
+                        <th className="py-2.5 font-medium">Phone / WhatsApp</th>
+                        <th className="py-2.5 font-medium">Orders</th>
+                        <th className="py-2.5 text-right font-medium">
+                          Total Spent
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#ECE8E1]">
+                      {customers.map((customer) => (
+                        <tr key={customer.phone}>
+                          <td className="py-3 font-semibold text-[#111111]">
+                            {customer.name}
+                          </td>
+                          <td className="py-3 text-[#5D5952]">
+                            {customer.phone}
+                          </td>
+                          <td className="py-3 text-[#111111]">
+                            {customer.ordersCount}
+                          </td>
+                          <td className="py-3 text-right font-bold text-[#111111]">
+                            {formatNaira(customer.totalSpentKobo)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "settings" && (
+              <AdminSettingsPanel
+                settings={settings}
+                onSaveSettings={updateSettings}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
