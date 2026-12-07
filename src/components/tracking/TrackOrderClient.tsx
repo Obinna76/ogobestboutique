@@ -1,57 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
-import { PackageSearch, Search, Sparkles } from "lucide-react";
-import { MOCK_ORDERS } from "@/data/mock-orders";
-import { useOrderStore } from "@/lib/store/order-store";
-import { findOrderInLocalOrMock } from "@/lib/tracking/tracking-service";
+import { useState } from "react";
+import { PackageSearch, Search } from "lucide-react";
+import { lookupOrder, saveTrackingSession } from "@/lib/tracking/order-lookup";
 import type { Order } from "@/types/store";
 import { OrderTrackingView } from "@/components/tracking/OrderTrackingView";
 
-const emptySubscribe = () => () => {};
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-}
-
 export function TrackOrderClient() {
-  const isClient = useIsClient();
-  const localOrders = useOrderStore((state) => state.orders);
-
-  const [orderCode, setOrderCode] = useState(MOCK_ORDERS[0].orderCode);
-  const [phone, setPhone] = useState(MOCK_ORDERS[0].customer.phone);
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(
-    MOCK_ORDERS[0],
-  );
+  const [orderCode, setOrderCode] = useState("");
+  const [phone, setPhone] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [notFoundError, setNotFoundError] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleLookup(event: React.FormEvent) {
+  async function handleLookup(event: React.FormEvent) {
     event.preventDefault();
-    const match = findOrderInLocalOrMock(localOrders, orderCode, phone);
-    if (match) {
-      setSelectedOrder(match);
+    setIsLoading(true);
+    setLookupError(null);
+    try {
+      const order = await lookupOrder(orderCode.trim(), phone.trim());
+      saveTrackingSession({ orderCode: order.orderCode, phone: phone.trim() });
+      setSelectedOrder(order);
       setNotFoundError(false);
-    } else {
+    } catch (error) {
       setSelectedOrder(null);
-      setNotFoundError(true);
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Order not found.") {
+        setNotFoundError(true);
+      } else {
+        setNotFoundError(false);
+        setLookupError(message || "Could not look up your order. Try again.");
+      }
+    } finally {
+      setIsLoading(false);
     }
   }
-
-  function handleQuickSelect(order: Order) {
-    setOrderCode(order.orderCode);
-    setPhone(order.customer.phone);
-    setSelectedOrder(order);
-    setNotFoundError(false);
-  }
-
-  const quickExamples = [
-    ...(isClient ? localOrders.slice(0, 2) : []),
-    ...MOCK_ORDERS,
-  ];
 
   return (
     <main className="bg-surface">
@@ -69,27 +54,21 @@ export function TrackOrderClient() {
             <span className="font-medium text-[#111111]">Track Order</span>
           </nav>
 
-          <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.22em] text-[#6E6A63] uppercase">
-                LIVE DELIVERY &amp; PICKUP TRACKER
-              </p>
-              <h1 className="mt-2 font-sans text-3xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-4xl">
-                Track Your Order
-              </h1>
-              <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#5D5952] sm:text-sm">
-                Enter your Order Code and checkout phone number to see where
-                your package currently is, rider details, or Ogbete Market
-                pickup readiness.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-[#DED9D0] bg-white px-3.5 py-1.5 text-[11px] font-semibold text-[#6E6A63] sm:self-auto">
-              <Sparkles className="h-3.5 w-3.5 text-[#111111]" />
-              Preview Mode · Firestore sync wired in Phase 5/6
-            </span>
+          <div className="mt-4">
+            <p className="text-[11px] font-semibold tracking-[0.22em] text-[#6E6A63] uppercase">
+              LIVE DELIVERY &amp; PICKUP TRACKER
+            </p>
+            <h1 className="mt-2 font-sans text-3xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-4xl">
+              Track Your Order
+            </h1>
+            <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#5D5952] sm:text-sm">
+              Enter your Order Code and checkout phone number to see where your
+              package currently is, rider details, or Ogbete Market pickup
+              readiness.
+            </p>
           </div>
 
-          {/* Rounded Lookup Bar matching attached reference */}
+          {/* Rounded Lookup Bar */}
           <form
             onSubmit={handleLookup}
             className="mt-7 grid gap-3 rounded-2xl border border-[#ECE8E1] bg-white p-3 shadow-xs sm:grid-cols-12"
@@ -121,40 +100,17 @@ export function TrackOrderClient() {
 
             <button
               type="submit"
-              className="h-11 rounded-xl bg-[#111111] px-6 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] sm:col-span-3"
+              disabled={isLoading}
+              className="h-11 rounded-xl bg-[#111111] px-6 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] disabled:opacity-60 sm:col-span-3"
             >
-              Track Order
+              {isLoading ? "Searching…" : "Track Order"}
             </button>
           </form>
-
-          {/* Quick-Test Sample & Recent Order Pills */}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold text-[#6E6A63]">
-              Quick preview:
-            </span>
-            {quickExamples.map((sample) => {
-              const isSelected = selectedOrder?.orderCode === sample.orderCode;
-              return (
-                <button
-                  key={sample.orderCode}
-                  type="button"
-                  onClick={() => handleQuickSelect(sample)}
-                  className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
-                    isSelected
-                      ? "border-[#111111] bg-[#111111] text-white"
-                      : "border-[#DED9D0] bg-white text-[#111111] hover:border-[#111111]"
-                  }`}
-                >
-                  {sample.orderCode} ·{" "}
-                  {sample.fulfillmentType === "pickup"
-                    ? "Pickup"
-                    : sample.deliveryZone === "interstate"
-                      ? "Interstate"
-                      : "Enugu Rider"}
-                </button>
-              );
-            })}
-          </div>
+          {lookupError && (
+            <p role="alert" className="mt-3 text-xs text-red-700">
+              {lookupError}
+            </p>
+          )}
         </div>
       </section>
 
@@ -173,8 +129,7 @@ export function TrackOrderClient() {
               <span className="font-mono font-semibold text-[#111111]">
                 {orderCode}
               </span>{" "}
-              with that phone number. Double-check both fields or tap one of the
-              preview pills above.
+              with that phone number. Double-check both fields.
             </p>
           </div>
         ) : selectedOrder ? (

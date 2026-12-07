@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { signOut } from "firebase/auth";
+import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   Bell,
   Calendar,
@@ -21,7 +23,6 @@ import {
 } from "lucide-react";
 import { STORE_INFO } from "@/lib/constants/store";
 import { useAdminStore } from "@/lib/store/admin-store";
-import { useOrderStore } from "@/lib/store/order-store";
 import { formatNaira } from "@/lib/utils/currency";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
@@ -47,6 +48,12 @@ export function AdminDashboardClient() {
 
   const products = useAdminStore((state) => state.products);
   const settings = useAdminStore((state) => state.settings);
+  const syncError = useAdminStore((state) => state.syncError);
+
+  useEffect(() => {
+    if (!isFirebaseClientConfigured()) return;
+    return useAdminStore.getState().startSync();
+  }, []);
   const updateVariantStock = useAdminStore((state) => state.updateVariantStock);
   const toggleProductPublished = useAdminStore(
     (state) => state.toggleProductPublished,
@@ -54,11 +61,11 @@ export function AdminDashboardClient() {
   const addProduct = useAdminStore((state) => state.addProduct);
   const updateSettings = useAdminStore((state) => state.updateSettings);
 
-  const orders = useOrderStore((state) => state.orders);
-  const updatePaymentStatus = useOrderStore(
+  const orders = useAdminStore((state) => state.orders);
+  const updatePaymentStatus = useAdminStore(
     (state) => state.updatePaymentStatus,
   );
-  const pushTrackingCheckpoint = useOrderStore(
+  const pushTrackingCheckpoint = useAdminStore(
     (state) => state.pushTrackingCheckpoint,
   );
 
@@ -264,12 +271,26 @@ export function AdminDashboardClient() {
         >
           Admin Auth Screen →
         </Link>
+        <button
+          type="button"
+          onClick={() => {
+            if (isFirebaseClientConfigured()) void signOut(getClientAuth());
+          }}
+          className="mt-2 block w-full rounded-xl px-3 py-2.5 text-center text-xs font-semibold text-[#111111] transition hover:bg-white/80"
+        >
+          Sign out
+        </button>
       </div>
     </div>
   );
 
   return (
     <div className="min-h-screen bg-[#F7F5F2] p-0 sm:p-4 lg:p-6">
+      {syncError && (
+        <div role="alert" className="mx-auto mb-3 max-w-[1440px] rounded-xl bg-red-50 px-4 py-2.5 text-xs text-red-700">
+          {syncError}
+        </div>
+      )}
       <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-[1440px] overflow-hidden bg-surface shadow-xs sm:rounded-3xl sm:border sm:border-[#ECE8E1]">
         {/* Desktop Sidebar */}
         <aside className="hidden w-64 shrink-0 border-r border-[#ECE8E1] bg-[#F7F5F2]/65 lg:block">

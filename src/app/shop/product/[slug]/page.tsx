@@ -1,12 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MOCK_PRODUCTS } from "@/data/mock-catalog";
+import {
+  getPublishedProductBySlug,
+  getPublishedProducts,
+} from "@/lib/data/products";
 import { STORE_INFO } from "@/lib/constants/store";
 import { formatNaira } from "@/lib/utils/currency";
 import { ProductDetailClient } from "@/components/shop/ProductDetailClient";
 
-export function generateStaticParams() {
-  return MOCK_PRODUCTS.map((product) => ({ slug: product.slug }));
+export const revalidate = 300;
+
+export async function generateStaticParams() {
+  const products = await getPublishedProducts();
+  return products.map((product) => ({ slug: product.slug }));
 }
 
 export async function generateMetadata({
@@ -15,7 +21,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = MOCK_PRODUCTS.find((p) => p.slug === slug);
+  const product = await getPublishedProductBySlug(slug);
   if (!product) {
     return { title: "Product Not Found" };
   }
@@ -36,15 +42,16 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = MOCK_PRODUCTS.find((p) => p.slug === slug);
+  const product = await getPublishedProductBySlug(slug);
   if (!product) {
     notFound();
   }
 
-  const sameCategory = MOCK_PRODUCTS.filter(
+  const allProducts = await getPublishedProducts();
+  const sameCategory = allProducts.filter(
     (p) => p.id !== product.id && p.category === product.category,
   );
-  const others = MOCK_PRODUCTS.filter(
+  const others = allProducts.filter(
     (p) => p.id !== product.id && p.category !== product.category,
   );
   const relatedProducts = [...sameCategory, ...others].slice(0, 4);

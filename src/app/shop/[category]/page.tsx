@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CATEGORIES, STORE_INFO } from "@/lib/constants/store";
-import { MOCK_PRODUCTS } from "@/data/mock-catalog";
+import { getPublishedProducts } from "@/lib/data/products";
 import { ShopCatalogClient } from "@/components/shop/ShopCatalogClient";
+
+export const revalidate = 300;
 
 export function generateStaticParams() {
   return CATEGORIES.map((cat) => ({ category: cat.slug }));
@@ -35,10 +37,12 @@ export default async function CategoryShopPage({
     notFound();
   }
 
+  const products = await getPublishedProducts();
+
   return (
     <ShopCatalogClient
       key={match.slug}
-      products={MOCK_PRODUCTS}
+      products={products}
       initialCategory={match.slug}
     />
   );

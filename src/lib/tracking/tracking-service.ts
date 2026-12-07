@@ -1,5 +1,4 @@
-import { MOCK_ORDERS } from "@/data/mock-orders";
-import type { FulfillmentType, Order, TrackingStatus } from "@/types/store";
+import type { FulfillmentType, TrackingStatus } from "@/types/store";
 
 export interface TrackingStepMeta {
   key: TrackingStatus;
@@ -73,40 +72,6 @@ export function normalizePhoneLast10(phone: string): string {
  * TODO (Phase 5/6): Replace with server API / Firestore `onSnapshot` query
  * verifying `orderCode` + `customer.phone`.
  */
-export function findOrderInLocalOrMock(
-  localOrders: Order[],
-  orderCode: string,
-  phone: string,
-): Order | undefined {
-  const cleanCode = orderCode.trim().toUpperCase();
-  const cleanPhone = normalizePhoneLast10(phone);
-  if (!cleanCode || cleanPhone.length < 7) return undefined;
-
-  const combined = [...localOrders, ...MOCK_ORDERS];
-  return combined.find(
-    (order) =>
-      order.orderCode.toUpperCase() === cleanCode &&
-      normalizePhoneLast10(order.customer.phone) === cleanPhone,
-  );
-}
-
-/**
- * Find order by ID or orderCode for `/orders/[orderId]` route preview.
- * TODO (Phase 5/6): Fetch securely from Firestore using order token/auth.
- */
-export function findOrderByIdLocalOrMock(
-  localOrders: Order[],
-  orderId: string,
-): Order | undefined {
-  const target = orderId.trim().toLowerCase();
-  const combined = [...localOrders, ...MOCK_ORDERS];
-  return combined.find(
-    (order) =>
-      order.id.toLowerCase() === target ||
-      order.orderCode.toLowerCase() === target,
-  );
-}
-
 export function formatTrackingDate(iso: string): string {
   try {
     return new Intl.DateTimeFormat("en-NG", {

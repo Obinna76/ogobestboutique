@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { optimizedImageUrl } from "@/lib/cloudinary/image";
 import Link from "next/link";
 import { useState } from "react";
 import { Heart } from "lucide-react";
@@ -38,7 +39,7 @@ export function ProductCard({
           aria-label={`View ${product.name}`}
         >
           <Image
-            src={activeImage?.url || "/images/placeholder-product.svg"}
+            src={optimizedImageUrl(activeImage?.url || "/images/placeholder-product.svg", 800)}
             alt={activeImage?.alt || product.name}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"

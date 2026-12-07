@@ -1,25 +1,51 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import { MOCK_PRODUCTS } from "@/data/mock-catalog";
 import { DEFAULT_BANK_TRANSFER } from "@/lib/constants/checkout";
 import { STORE_INFO } from "@/lib/constants/store";
+import {
+  saveProduct,
+  saveProductPublished,
+  saveProductVariants,
+  saveStoreSettings,
+  sendOrderUpdate,
+  subscribeToAdminOrders,
+  subscribeToAdminProducts,
+  subscribeToStoreSettings,
+} from "@/lib/data/admin-sync";
 import { nairaToKobo } from "@/lib/utils/currency";
-import type { Product, StoreSettings } from "@/types/store";
+import type {
+  CarrierInfo,
+  Order,
+  PaymentStatus,
+  Product,
+  StoreSettings,
+  TrackingStatus,
+} from "@/types/store";
 
 interface AdminStoreState {
   products: Product[];
+  productsLoaded: boolean;
+  orders: Order[];
   settings: StoreSettings;
-  isDemoAuthenticated: boolean;
-  setDemoAuthenticated: (value: boolean) => void;
+  syncError: string | null;
+  startSync: () => () => void;
   updateVariantStock: (productId: string, sku: string, stock: number) => void;
   toggleProductPublished: (productId: string) => void;
   addProduct: (product: Product) => void;
   updateSettings: (partial: Partial<StoreSettings>) => void;
+  updatePaymentStatus: (orderId: string, paymentStatus: PaymentStatus) => void;
+  pushTrackingCheckpoint: (params: {
+    orderId: string;
+    status: TrackingStatus;
+    location: string;
+    note?: string;
+    estimatedDelivery?: string;
+    carrierInfo?: CarrierInfo;
+  }) => void;
 }
 
-const DEFAULT_SETTINGS: StoreSettings = {
+export const DEFAULT_SETTINGS: StoreSettings = {
   storeName: STORE_INFO.name,
   whatsappNumber: STORE_INFO.whatsappNumber,
   enuguDeliveryFeeKobo: nairaToKobo(2500),
@@ -29,61 +55,87 @@ const DEFAULT_SETTINGS: StoreSettings = {
   isStoreOpen: true,
 };
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Save failed.";
+}
+
 /**
- * Admin catalog & settings store for Phase 8 UI.
- * TODO (Phase 5): Replace mutations with Firestore Admin API & Cloudinary signed uploads.
+ * Admin store backed by Firestore. Products, orders, and settings are live-synced.
+ * Product and settings edits are written directly (rules allow admins only).
+ * Order changes go through the server, because orders are read-only from the browser.
  */
-export const useAdminStore = create<AdminStoreState>()(
-  persist(
-    (set) => ({
-      products: MOCK_PRODUCTS,
-      settings: DEFAULT_SETTINGS,
-      isDemoAuthenticated: true,
+export const useAdminStore = create<AdminStoreState>()((set, get) => {
+  const report = (error: unknown) => {
+    console.error("[admin-store]", error);
+    set({ syncError: errorMessage(error) });
+  };
 
-      setDemoAuthenticated: (value) => set({ isDemoAuthenticated: value }),
+  return {
+    products: [],
+    productsLoaded: false,
+    orders: [],
+    settings: DEFAULT_SETTINGS,
+    syncError: null,
 
-      updateVariantStock: (productId, sku, stock) =>
-        set((state) => ({
-          products: state.products.map((product) => {
-            if (product.id !== productId) return product;
-            return {
-              ...product,
-              updatedAt: new Date().toISOString(),
-              variants: product.variants.map((variant) =>
-                variant.sku === sku
-                  ? { ...variant, stock: Math.max(0, stock) }
-                  : variant,
-              ),
-            };
-          }),
-        })),
-
-      toggleProductPublished: (productId) =>
-        set((state) => ({
-          products: state.products.map((product) =>
-            product.id === productId
-              ? {
-                  ...product,
-                  isPublished: !product.isPublished,
-                  updatedAt: new Date().toISOString(),
-                }
-              : product,
-          ),
-        })),
-
-      addProduct: (product) =>
-        set((state) => ({
-          products: [product, ...state.products],
-        })),
-
-      updateSettings: (partial) =>
-        set((state) => ({
-          settings: { ...state.settings, ...partial },
-        })),
-    }),
-    {
-      name: "ogobest-admin-storage",
-      storage: createJSONStorage(() => localStorage),
+    startSync: () => {
+      const onError = (error: Error) => report(error);
+      const unsubProducts = subscribeToAdminProducts(
+        (products) => set({ products, productsLoaded: true, syncError: null }),
+        onError,
+      );
+      const unsubSettings = subscribeToStoreSettings(
+        (settings) => set({ settings: settings ?? DEFAULT_SETTINGS }),
+        onError,
+      );
+      const unsubOrders = subscribeToAdminOrders(
+        (orders) => set({ orders }),
+        onError,
+      );
+      return () => {
+        unsubProducts();
+        unsubSettings();
+        unsubOrders();
+      };
     },
-  ),
-);
+
+    updateVariantStock: (productId, sku, stock) => {
+      const product = get().products.find((p) => p.id === productId);
+      if (!product) return;
+      const variants = product.variants.map((variant) =>
+        variant.sku === sku ? { ...variant, stock: Math.max(0, stock) } : variant,
+      );
+      saveProductVariants(productId, variants).catch(report);
+    },
+
+    toggleProductPublished: (productId) => {
+      const product = get().products.find((p) => p.id === productId);
+      if (!product) return;
+      saveProductPublished(productId, !product.isPublished).catch(report);
+    },
+
+    addProduct: (product) => {
+      saveProduct(product).catch(report);
+    },
+
+    updateSettings: (partial) => {
+      const next = { ...get().settings, ...partial };
+      set({ settings: next });
+      saveStoreSettings(next).catch(report);
+    },
+
+    updatePaymentStatus: (orderId, paymentStatus) => {
+      sendOrderUpdate(orderId, { type: "payment", paymentStatus }).catch(report);
+    },
+
+    pushTrackingCheckpoint: ({ orderId, status, location, note, estimatedDelivery, carrierInfo }) => {
+      sendOrderUpdate(orderId, {
+        type: "checkpoint",
+        status,
+        location,
+        note,
+        estimatedDelivery,
+        carrierInfo,
+      }).catch(report);
+    },
+  };
+});

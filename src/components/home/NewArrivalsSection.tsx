@@ -1,8 +1,9 @@
-import { MOCK_PRODUCTS } from "@/data/mock-catalog";
+import { getPublishedProducts } from "@/lib/data/products";
 import { ProductCard } from "@/components/shop/ProductCard";
 
-export function NewArrivalsSection() {
-  const arrivals = MOCK_PRODUCTS.filter((p) => p.isNewArrival).slice(0, 4);
+export async function NewArrivalsSection() {
+  const products = await getPublishedProducts();
+  const arrivals = products.filter((p) => p.isNewArrival).slice(0, 4);
 
   return (
     <section id="new-arrivals" className="bg-surface py-14 sm:py-16">

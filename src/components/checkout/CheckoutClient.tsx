@@ -30,7 +30,6 @@ import {
   selectCartSubtotalKobo,
   useCartStore,
 } from "@/lib/store/cart-store";
-import { useOrderStore } from "@/lib/store/order-store";
 import { formatNaira } from "@/lib/utils/currency";
 import { buildTransferProofWhatsAppUrl } from "@/lib/utils/whatsapp";
 import {
@@ -53,18 +52,12 @@ function useIsClient(): boolean {
   );
 }
 
-function generateOrderCode(): string {
-  const year = new Date().getFullYear();
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `OGB-${year}-${suffix}`;
-}
 
 export function CheckoutClient() {
   const isClient = useIsClient();
   const items = useCartStore((state) => state.items);
   const subtotalKobo = useCartStore(selectCartSubtotalKobo);
   const clearCart = useCartStore((state) => state.clearCart);
-  const saveOrder = useOrderStore((state) => state.saveOrder);
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -81,6 +74,8 @@ export function CheckoutClient() {
   >({});
   const [submittedOrder, setSubmittedOrder] = useState<Order | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const deliveryFeeKobo = getDeliveryFeeKobo(fulfillmentType, deliveryZone);
   const totalKobo = subtotalKobo + deliveryFeeKobo;
@@ -101,9 +96,9 @@ export function CheckoutClient() {
     }
   }
 
-  function handlePlaceOrder(event: React.FormEvent) {
+  async function handlePlaceOrder(event: React.FormEvent) {
     event.preventDefault();
-    if (items.length === 0) return;
+    if (items.length === 0 || isSubmitting) return;
 
     const parsed = checkoutFormSchema.safeParse({
       fullName,
@@ -129,81 +124,34 @@ export function CheckoutClient() {
     }
 
     setFieldErrors({});
-    const now = new Date().toISOString();
-    const orderCode = generateOrderCode();
-    const selectedZoneInfo = DELIVERY_ZONES.find((z) => z.id === deliveryZone);
-
-    const paymentStatus =
-      paymentMethod === "paystack"
-        ? "pending"
-        : paymentMethod === "bank_transfer"
-          ? "awaiting_transfer"
-          : "pay_on_pickup";
-
-    const initialLocation =
-      fulfillmentType === "pickup"
-        ? "OgoBest Boutique, Ogbete Main Market, Holy Ghost Park, Enugu"
-        : "Order received at OgoBest Boutique, Enugu";
-
-    const newOrder: Order = {
-      id: orderCode.toLowerCase(),
-      orderCode,
-      customer: {
-        fullName: parsed.data.fullName,
-        phone: parsed.data.phone,
-        email: parsed.data.email || undefined,
-      },
-      fulfillmentType,
-      deliveryZone: fulfillmentType === "delivery" ? deliveryZone : undefined,
-      deliveryAddress:
-        fulfillmentType === "delivery"
-          ? [parsed.data.deliveryAddress, parsed.data.deliveryNote]
-              .filter(Boolean)
-              .join(" — ")
-          : undefined,
-      items: items.map((item) => ({
-        productId: item.productId,
-        slug: item.slug,
-        name: item.name,
-        imageUrl: item.imageUrl,
-        sku: item.sku,
-        size: item.size,
-        color: item.color,
-        unitPriceKobo: item.unitPriceKobo,
-        quantity: item.quantity,
-      })),
-      subtotalKobo,
-      deliveryFeeKobo,
-      totalKobo,
-      paymentMethod,
-      paymentStatus,
-      trackingStatus: "order_placed",
-      currentLocation: initialLocation,
-      estimatedDelivery:
-        fulfillmentType === "pickup"
-          ? "Ready during store hours (Mon–Sat, 8:00 AM–4:00 PM)"
-          : selectedZoneInfo?.eta,
-      trackingHistory: [
-        {
-          status: "order_placed",
-          title: "Order Placed",
-          location: initialLocation,
-          note:
-            paymentMethod === "bank_transfer"
-              ? "Awaiting bank transfer confirmation via WhatsApp."
-              : paymentMethod === "pay_on_pickup"
-                ? "Reserved for Pay on Pickup at Ogbete Main Market."
-                : "Order created; ready for Paystack payment verification.",
-          timestamp: now,
-        },
-      ],
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    saveOrder(newOrder);
-    clearCart();
-    setSubmittedOrder(newOrder);
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      // The server re-prices the cart and checks stock; client totals are not trusted.
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          form: parsed.data,
+          items: items.map((item) => ({
+            productId: item.productId,
+            sku: item.sku,
+            quantity: item.quantity,
+          })),
+        }),
+      });
+      const data = (await response.json()) as { order?: Order; error?: string };
+      if (!response.ok || !data.order) {
+        setSubmitError(data.error ?? "We could not place your order. Please try again.");
+        return;
+      }
+      clearCart();
+      setSubmittedOrder(data.order);
+    } catch {
+      setSubmitError("Network error. Check your connection and try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   // Confirmation View
@@ -945,11 +893,18 @@ export function CheckoutClient() {
               </div>
             </div>
 
+            {submitError && (
+              <p role="alert" className="mt-4 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                {submitError}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A]"
+              disabled={isSubmitting}
+              className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] disabled:opacity-60"
             >
-              Place Order — {formatNaira(totalKobo)}
+              {isSubmitting ? "Placing order…" : `Place Order — ${formatNaira(totalKobo)}`}
               <ArrowRight className="h-4 w-4" />
             </button>
 

@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Eye, EyeOff, ImagePlus, Minus, Plus, Search, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants/store";
 import { getProductTotalStock } from "@/lib/utils/catalog";
+import { MAX_PRODUCT_IMAGES, uploadProductImages } from "@/lib/cloudinary/upload";
 import { formatNaira, nairaToKobo } from "@/lib/utils/currency";
 import type { CategorySlug, Product } from "@/types/store";
 
@@ -39,6 +40,9 @@ export function AdminProductsPanel({
   const [newColorHex, setNewColorHex] = useState("#EFEAE1");
   const [newStock, setNewStock] = useState("5");
   const [newDescription, setNewDescription] = useState("");
+  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -51,9 +55,19 @@ export function AdminProductsPanel({
     });
   }, [products, categoryFilter, search]);
 
-  function handleCreateProduct(event: React.FormEvent) {
+  async function handleCreateProduct(event: React.FormEvent) {
     event.preventDefault();
-    if (!newName.trim()) return;
+    if (!newName.trim() || isSaving) return;
+    setSaveError(null);
+    setIsSaving(true);
+    let uploadedImages;
+    try {
+      uploadedImages = await uploadProductImages(newFiles, newName.trim());
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Image upload failed.");
+      setIsSaving(false);
+      return;
+    }
 
     const id = `prod-${Date.now()}`;
     const slug = newName
@@ -74,13 +88,16 @@ export function AdminProductsPanel({
         "Curated piece from OgoBest Boutique, Enugu.",
       category: newCategory,
       priceKobo: nairaToKobo(priceNum),
-      images: [
-        {
-          publicId: `pending-cloudinary-${id}`,
-          url: "/images/placeholder-product.svg",
-          alt: newName.trim(),
-        },
-      ],
+      images:
+        uploadedImages.length > 0
+          ? uploadedImages
+          : [
+              {
+                publicId: `placeholder-${id}`,
+                url: "/images/placeholder-product.svg",
+                alt: newName.trim(),
+              },
+            ],
       variants: [
         {
           sku: `OGB-${id.slice(-4)}-${newSize.toUpperCase()}`,
@@ -102,6 +119,8 @@ export function AdminProductsPanel({
     setExpandedProductId(created.id);
     setNewName("");
     setNewDescription("");
+    setNewFiles([]);
+    setIsSaving(false);
     setShowAddForm(false);
   }
 
@@ -279,15 +298,30 @@ export function AdminProductsPanel({
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[#DED9D0] bg-[#F7F5F2] px-4 py-3 text-xs text-[#6E6A63]">
-            <span className="inline-flex items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-2">
               <ImagePlus className="h-4 w-4 text-[#111111]" />
-              Cloudinary multi-image signed uploader activates in Phase 5.
-            </span>
+              <span>
+                {newFiles.length > 0
+                  ? `${newFiles.length} image(s) selected`
+                  : `Add up to ${MAX_PRODUCT_IMAGES} images (JPG, PNG, WebP)`}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                onChange={(e) =>
+                  setNewFiles(Array.from(e.target.files ?? []).slice(0, MAX_PRODUCT_IMAGES))
+                }
+              />
+            </label>
+            {saveError && <p role="alert" className="w-full text-red-700">{saveError}</p>}
             <button
               type="submit"
-              className="rounded-full bg-[#111111] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
+              disabled={isSaving}
+              className="rounded-full bg-[#111111] px-5 py-2 text-xs font-semibold text-white hover:bg-[#2A2A2A] disabled:opacity-60"
             >
-              Save Product to Preview Catalog
+              {isSaving ? "Uploading…" : "Save Product"}
             </button>
           </div>
         </form>

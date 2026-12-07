@@ -1,32 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, PackageSearch } from "lucide-react";
-import { useOrderStore } from "@/lib/store/order-store";
-import { findOrderByIdLocalOrMock } from "@/lib/tracking/tracking-service";
+import { getTrackingSession, lookupOrder } from "@/lib/tracking/order-lookup";
+import type { Order } from "@/types/store";
 import { OrderTrackingView } from "@/components/tracking/OrderTrackingView";
-
-const emptySubscribe = () => () => {};
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  );
-}
 
 interface OrderDetailClientProps {
   orderId: string;
 }
 
-export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
-  const isClient = useIsClient();
-  const localOrders = useOrderStore((state) => state.orders);
+type LoadState =
+  | { status: "loading" }
+  | { status: "ready"; order: Order }
+  | { status: "needs-lookup" }
+  | { status: "error"; message: string };
 
-  const order = isClient
-    ? findOrderByIdLocalOrMock(localOrders, orderId)
-    : findOrderByIdLocalOrMock([], orderId);
+/**
+ * Order details need the phone number used at checkout. The track page stores it
+ * for this session, so customers reach this page only after a successful lookup.
+ */
+export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
+  const [state, setState] = useState<LoadState>({ status: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    const session = getTrackingSession();
+    const request = session
+      ? lookupOrder(orderId, session.phone)
+      : Promise.reject(new Error("No lookup session."));
+
+    request
+      .then((order) => {
+        if (!cancelled) setState({ status: "ready", order });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        const message = error instanceof Error ? error.message : "";
+        setState(
+          !session || message === "Order not found."
+            ? { status: "needs-lookup" }
+            : { status: "error", message: message || "Could not load this order." },
+        );
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [orderId]);
+
+  const order = state.status === "ready" ? state.order : null;
 
   return (
     <main className="bg-surface">
@@ -47,19 +71,24 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10">
-        {order ? (
-          <OrderTrackingView order={order} />
-        ) : (
+        {state.status === "loading" && (
+          <p className="text-center text-sm text-[#6E6A63]">Loading your order…</p>
+        )}
+
+        {order && <OrderTrackingView order={order} />}
+
+        {(state.status === "needs-lookup" || state.status === "error") && (
           <div className="mx-auto max-w-lg rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] px-6 py-14 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#111111]">
               <PackageSearch className="h-5 w-5" />
             </div>
             <h2 className="mt-4 font-sans text-lg font-bold text-[#111111]">
-              Order Not Found Locally
+              {state.status === "error" ? "Something went wrong" : "Look up your order first"}
             </h2>
             <p className="mt-1.5 text-xs text-[#5D5952] sm:text-sm">
-              Try looking up your Order Code and phone number on the Track Order
-              page.
+              {state.status === "error"
+                ? state.message
+                : "Enter your Order Code and checkout phone number on the Track Order page."}
             </p>
             <Link
               href="/track"

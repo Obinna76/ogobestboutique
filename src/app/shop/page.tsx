@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { CATEGORIES, STORE_INFO } from "@/lib/constants/store";
-import { MOCK_PRODUCTS } from "@/data/mock-catalog";
+import { getPublishedProducts } from "@/lib/data/products";
 import type { CategorySlug } from "@/types/store";
 import type { CatalogSortOption } from "@/lib/utils/catalog";
 import { ShopCatalogClient } from "@/components/shop/ShopCatalogClient";
+
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Shop All Styles",
@@ -41,10 +43,12 @@ export default async function ShopPage({
     ? rawSort
     : "featured";
 
+  const products = await getPublishedProducts();
+
   return (
     <ShopCatalogClient
       key={`${initialCategory}-${rawQuery}`}
-      products={MOCK_PRODUCTS}
+      products={products}
       initialCategory={initialCategory}
       initialQuery={rawQuery}
       initialSort={initialSort}
