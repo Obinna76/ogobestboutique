@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CheckoutError, createOrder } from "@/lib/checkout/create-order";
+import { releaseUnpaidOrder } from "@/lib/checkout/payments";
+import { initializeTransaction } from "@/lib/paystack/client";
 import { checkoutFormSchema } from "@/lib/validation/checkout";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +21,13 @@ const checkoutRequestSchema = z.object({
     .max(50),
 });
 
+function siteUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+}
+
 /**
  * Places an order. Prices and stock are checked on the server; the client's
- * totals are ignored.
+ * totals are ignored. Card orders also return a Paystack payment link.
  */
 export async function POST(request: Request) {
   let body: unknown;
@@ -39,7 +45,25 @@ export async function POST(request: Request) {
 
   try {
     const order = await createOrder(parsed.data);
-    return NextResponse.json({ order }, { status: 201 });
+    if (order.paymentMethod !== "paystack") {
+      return NextResponse.json({ order }, { status: 201 });
+    }
+
+    try {
+      const transaction = await initializeTransaction(order, siteUrl());
+      return NextResponse.json(
+        { order, approveUrl: transaction.authorizationUrl },
+        { status: 201 },
+      );
+    } catch (error) {
+      // Paystack didn't start, so give the reserved stock back.
+      console.error("[paystack-initialize]", error);
+      await releaseUnpaidOrder(order.id, "Paystack could not start the payment.");
+      return NextResponse.json(
+        { error: "Card payment is unavailable right now. Please try again or choose bank transfer." },
+        { status: 502 },
+      );
+    }
   } catch (error) {
     if (error instanceof CheckoutError) {
       return NextResponse.json({ error: error.message }, { status: error.status });

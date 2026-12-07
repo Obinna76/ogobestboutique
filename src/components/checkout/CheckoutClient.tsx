@@ -140,9 +140,14 @@ export function CheckoutClient() {
           })),
         }),
       });
-      const data = (await response.json()) as { order?: Order; error?: string };
+      const data = (await response.json()) as { order?: Order; approveUrl?: string; error?: string };
       if (!response.ok || !data.order) {
         setSubmitError(data.error ?? "We could not place your order. Please try again.");
+        return;
+      }
+      if (data.approveUrl) {
+        // Paystack: send the buyer to the hosted payment page. The cart is cleared after they return.
+        window.location.assign(data.approveUrl);
         return;
       }
       clearCart();
@@ -756,7 +761,7 @@ export function CheckoutClient() {
               </h2>
 
               <div className="mt-4 space-y-3">
-                {/* Paystack */}
+                {/* Paystack (card, bank, USSD) */}
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("paystack")}
