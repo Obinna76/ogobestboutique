@@ -5,7 +5,7 @@ import { verifyTransaction } from "@/lib/paystack/client";
 export const dynamic = "force-dynamic";
 
 function siteBase(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  return (process.env.NEXT_PUBLIC_SITE_URL || "http://ogobestboutique.com.ng").replace(/\/$/, "");
 }
 
 function redirectTo(path: string): NextResponse {
