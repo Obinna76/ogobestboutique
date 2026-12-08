@@ -34,9 +34,9 @@ export const metadata: Metadata = {
     description: STORE_INFO.description,
     images: [
       {
-        url: "/images/hero-outique.png",
-        width: 1733,
-        height: 907,
+        url: "/images/hero-outique.jpg",
+        width: 1600,
+        height: 837,
         alt: `${STORE_INFO.name} fashion lookbook`,
       },
     ],
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${STORE_INFO.name} — Enugu Fashion Boutique`,
     description: STORE_INFO.description,
-    images: ["/images/hero-outique.png"],
+    images: ["/images/hero-outique.jpg"],
   },
 };
 

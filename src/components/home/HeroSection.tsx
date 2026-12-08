@@ -64,7 +64,7 @@ export function HeroSection() {
             }}
           >
             <Image
-              src="/images/hero-outique.png"
+              src="/images/hero-editorial-waist.jpg"
               alt="OgoBest Boutique modern editorial fashion lookbook"
               fill
               priority
