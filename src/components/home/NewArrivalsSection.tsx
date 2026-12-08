@@ -39,24 +39,35 @@ export async function NewArrivalsSection() {
                 {category.name}
               </h3>
 
-              {/* Mobile & tablet: one horizontal scrolling row. The next card peeks in so users know to swipe. */}
-              <div className="-mx-4 mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 scroll-px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:hidden [&::-webkit-scrollbar]:hidden">
+              {/*
+                Scrolling row. Always on mobile and tablet. On desktop only when
+                there are more than 4 items: 4 cards show in full and the 5th peeks in.
+              */}
+              <div
+                className={`-mx-4 mt-4 snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 scroll-px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:gap-6 [&::-webkit-scrollbar]:hidden ${
+                  items.length > 4 ? "flex" : "flex lg:hidden"
+                }`}
+              >
                 {items.map((product) => (
                   <div
                     key={product.id}
-                    className="w-[72%] shrink-0 snap-start sm:w-[45%]"
+                    className={`shrink-0 snap-start w-[72%] sm:w-[45%] ${
+                      items.length > 4 ? "lg:w-[calc((100%-6rem)/4.5)]" : ""
+                    }`}
                   >
                     <ProductCard product={product} />
                   </div>
                 ))}
               </div>
 
-              {/* Desktop: a grid, no sideways scrolling. */}
-              <div className="mt-4 hidden grid-cols-4 gap-x-6 gap-y-10 lg:grid">
-                {items.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
+              {/* Desktop grid, used when there are 4 or fewer items. */}
+              {items.length <= 4 && (
+                <div className="mt-4 hidden grid-cols-4 gap-x-6 gap-y-10 lg:grid">
+                  {items.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
