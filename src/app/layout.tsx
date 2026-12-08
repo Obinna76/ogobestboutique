@@ -32,6 +32,20 @@ export const metadata: Metadata = {
     siteName: STORE_INFO.name,
     title: `${STORE_INFO.name} — Enugu Fashion Boutique`,
     description: STORE_INFO.description,
+    images: [
+      {
+        url: "/images/dress-ogobest.png",
+        width: 1376,
+        height: 768,
+        alt: `${STORE_INFO.name} fashion lookbook`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${STORE_INFO.name} — Enugu Fashion Boutique`,
+    description: STORE_INFO.description,
+    images: ["/images/dress-ogobest.png"],
   },
 };
 
