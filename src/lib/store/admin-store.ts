@@ -33,6 +33,7 @@ interface AdminStoreState {
   updateVariantStock: (productId: string, sku: string, stock: number) => void;
   toggleProductPublished: (productId: string) => void;
   addProduct: (product: Product) => void;
+  updateProduct: (product: Product) => void;
   updateSettings: (partial: Partial<StoreSettings>) => void;
   updatePaymentStatus: (orderId: string, paymentStatus: PaymentStatus) => void;
   pushTrackingCheckpoint: (params: {
@@ -115,6 +116,10 @@ export const useAdminStore = create<AdminStoreState>()((set, get) => {
 
     addProduct: (product) => {
       saveProduct(product).catch(report);
+    },
+
+    updateProduct: (product) => {
+      saveProduct({ ...product, updatedAt: new Date().toISOString() }).catch(report);
     },
 
     updateSettings: (partial) => {

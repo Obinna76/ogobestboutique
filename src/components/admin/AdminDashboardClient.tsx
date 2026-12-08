@@ -59,6 +59,7 @@ export function AdminDashboardClient() {
     (state) => state.toggleProductPublished,
   );
   const addProduct = useAdminStore((state) => state.addProduct);
+  const updateProduct = useAdminStore((state) => state.updateProduct);
   const updateSettings = useAdminStore((state) => state.updateSettings);
 
   const orders = useAdminStore((state) => state.orders);
@@ -398,6 +399,7 @@ export function AdminDashboardClient() {
                 onUpdateVariantStock={updateVariantStock}
                 onTogglePublished={toggleProductPublished}
                 onAddProduct={addProduct}
+                onUpdateProduct={updateProduct}
               />
             )}
 
