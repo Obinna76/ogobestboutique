@@ -4,6 +4,8 @@ import { NewArrivalsSection } from "@/components/home/NewArrivalsSection";
 import { CollectionBanner } from "@/components/home/CollectionBanner";
 import { TrustStrip } from "@/components/home/TrustStrip";
 
+export const revalidate = 60;
+
 export default function HomePage() {
   return (
     <main>
