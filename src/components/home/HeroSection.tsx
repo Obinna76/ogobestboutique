@@ -54,22 +54,14 @@ export function HeroSection() {
 
         {/* Right Waist-Up Editorial Portrait seamlessly blended over the arch */}
         <div className="relative z-10 h-[390px] w-full sm:h-[460px] lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-[56%]">
-          <div
-            className="relative h-full w-full overflow-hidden"
-            style={{
-              WebkitMaskImage:
-                "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.85) 14%, black 26%)",
-              maskImage:
-                "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.85) 14%, black 26%)",
-            }}
-          >
+          <div className="relative h-full w-full overflow-hidden lg:[mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.85)_14%,black_26%)] lg:[-webkit-mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.85)_14%,black_26%)]">
             <Image
-              src="/images/hero-editorial-waist.jpg"
+              src="/images/hero-outique.jpg"
               alt="OgoBest Boutique modern editorial fashion lookbook"
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 56vw"
-              className="object-cover object-[50%_10%] mix-blend-multiply"
+              className="object-cover object-center mix-blend-multiply"
             />
           </div>
         </div>
