@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
+import { Heart, Menu, Search, ShoppingBag, ShieldCheck, X } from "lucide-react";
 import { selectCartCount, useCartStore } from "@/lib/store/cart-store";
+import { useAccountStore } from "@/lib/store/account-store";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -28,6 +29,11 @@ export function Navbar() {
   const router = useRouter();
   const cartCount = useCartStore(selectCartCount);
   const openDrawer = useCartStore((state) => state.openDrawer);
+  const accountStatus = useAccountStore((state) => state.status);
+  const isAdmin = useAccountStore((state) => state.isAdmin);
+  const likeCount = useAccountStore((state) => state.likedIds.length);
+  const openAuth = useAccountStore((state) => state.openAuth);
+  const isSignedIn = accountStatus === "signed_in";
 
   const mounted = useIsClient();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -105,13 +111,30 @@ export function Navbar() {
             <Search className="h-[18px] w-[18px] stroke-[1.75]" />
           </button>
 
-          <Link
-            href="/admin"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
-            aria-label="Admin and account"
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
+              aria-label="Admin dashboard"
+              title="Admin dashboard"
+            >
+              <ShieldCheck className="h-[18px] w-[18px] stroke-[1.75]" />
+            </Link>
+          )}
+
+          <button
+            type="button"
+            onClick={() => (isSignedIn ? router.push("/likes") : openAuth("login"))}
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-surface-muted"
+            aria-label={isSignedIn ? "My liked products" : "Log in to see your likes"}
           >
-            <User className="h-[18px] w-[18px] stroke-[1.75]" />
-          </Link>
+            <Heart className="h-[18px] w-[18px] fill-red-600 text-red-600" />
+            {mounted && isSignedIn && likeCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                {likeCount}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"

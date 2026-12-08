@@ -2,6 +2,7 @@
 
 import {
   collection,
+  deleteField,
   doc,
   onSnapshot,
   setDoc,
@@ -44,9 +45,20 @@ export function subscribeToStoreSettings(
   );
 }
 
+/**
+ * Saves a product from the admin form. Merges, so the server-maintained
+ * `likeCount` is never overwritten by an admin save.
+ */
 export async function saveProduct(product: Product): Promise<void> {
   const { id, ...data } = product;
-  await setDoc(doc(getClientDb(), "products", id), data);
+  await setDoc(
+    doc(getClientDb(), "products", id),
+    {
+      ...data,
+      compareAtPriceKobo: data.compareAtPriceKobo ?? deleteField(),
+    },
+    { merge: true },
+  );
 }
 
 export async function saveProductVariants(

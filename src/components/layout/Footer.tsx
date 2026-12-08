@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Accessibility, Clock, MapPin, MessageCircle, Phone } from "lucide-react";
 import { CATEGORIES, STORE_INFO } from "@/lib/constants/store";
 import { buildWhatsAppUrl } from "@/lib/utils/whatsapp";
-import { NewsletterForm } from "@/components/layout/NewsletterForm";
+import { NewsletterBand } from "@/components/layout/NewsletterBand";
 
 export function Footer() {
   const whatsappHref = buildWhatsAppUrl(
@@ -11,20 +11,8 @@ export function Footer() {
 
   return (
     <footer className="bg-surface">
-      {/* Newsletter Band (matches reference bottom bar) */}
-      <div className="mx-auto max-w-7xl px-4 pb-10 pt-4 sm:px-6 lg:px-10">
-        <div className="flex flex-col justify-between gap-6 rounded-xl bg-[#F2EFE9] px-6 py-8 sm:px-10 lg:flex-row lg:items-center">
-          <div>
-            <h2 className="font-sans text-sm font-extrabold tracking-[0.06em] uppercase text-ink">
-              JOIN OUR NEWSLETTER
-            </h2>
-            <p className="mt-1 text-xs text-ink-muted sm:text-sm">
-              Get early access to new drops, restocks, and boutique updates.
-            </p>
-          </div>
-          <NewsletterForm />
-        </div>
-      </div>
+      {/* Newsletter Band (hidden for signed-in customers) */}
+      <NewsletterBand />
 
       {/* Store Details & Links */}
       <div className="border-t border-[#ECE8E1] bg-canvas">
