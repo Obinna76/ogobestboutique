@@ -3,7 +3,7 @@ import { ProductCard } from "@/components/shop/ProductCard";
 
 export async function NewArrivalsSection() {
   const products = await getPublishedProducts();
-  const arrivals = products.filter((p) => p.isNewArrival).slice(0, 4);
+  const arrivals = products.filter((p) => p.isNewArrival).slice(0, 6);
 
   return (
     <section id="new-arrivals" className="bg-surface py-14 sm:py-16">
