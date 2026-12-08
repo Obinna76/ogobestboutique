@@ -28,6 +28,18 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Customer profiles: each signed-in user reads and writes only their own.
+    match /users/{userId} {
+      allow read, create, update: if request.auth != null && request.auth.uid == userId;
+      allow delete: if false;
+
+      // Liked products. Written only by the server like API (Admin SDK bypasses rules).
+      match /likes/{productId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if false;
+      }
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

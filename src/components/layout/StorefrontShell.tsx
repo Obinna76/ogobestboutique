@@ -1,13 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { CartDrawer } from "@/components/cart/CartDrawer";
+import { AuthModal } from "@/components/account/AuthModal";
+import { WelcomeModal } from "@/components/account/WelcomeModal";
+import { useAccountStore } from "@/lib/store/account-store";
 
 export function StorefrontShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdminRoute = pathname.startsWith("/admin");
+
+  useEffect(() => useAccountStore.getState().init(), []);
 
   if (isAdminRoute) {
     return <div className="min-h-screen bg-[#F7F5F2] text-ink">{children}</div>;
@@ -19,6 +25,8 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1">{children}</div>
       <Footer />
       <CartDrawer />
+      <AuthModal />
+      <WelcomeModal />
     </div>
   );
 }

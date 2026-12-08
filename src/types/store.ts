@@ -45,6 +45,10 @@ export interface Product {
   tags: string[];
   createdAt: string;
   updatedAt: string;
+  /** Real like count, maintained only by the server like API. */
+  likeCount?: number;
+  /** Starting likes added by the admin. Shown on top of real likes. */
+  likeBoost?: number;
 }
 
 export interface CartItem {

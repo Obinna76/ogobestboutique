@@ -3,11 +3,12 @@
 import Image from "next/image";
 import { optimizedImageUrl } from "@/lib/cloudinary/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
 import type { Product } from "@/types/store";
 import { formatNaira } from "@/lib/utils/currency";
 import { getProductTotalStock, getUniqueColors } from "@/lib/utils/catalog";
+import { useAccountStore } from "@/lib/store/account-store";
 
 interface ProductCardProps {
   product: Product;
@@ -18,7 +19,23 @@ export function ProductCard({
   product,
   showQuickSelect = false,
 }: ProductCardProps) {
-  const [wishlisted, setWishlisted] = useState(false);
+  const liked = useAccountStore((s) => s.likedIds.includes(product.id));
+  const serverLikeTotal = useAccountStore((s) => s.countOverrides[product.id]);
+  const toggleLike = useAccountStore((s) => s.toggleLike);
+  const baseLikeTotal = (product.likeBoost ?? 0) + (product.likeCount ?? 0);
+  const likeTotal = serverLikeTotal ?? baseLikeTotal;
+  const [likePulse, setLikePulse] = useState(false);
+
+  useEffect(() => {
+    if (!likePulse) return;
+    const timer = setTimeout(() => setLikePulse(false), 250);
+    return () => clearTimeout(timer);
+  }, [likePulse]);
+
+  function handleLikeClick() {
+    setLikePulse(true);
+    toggleLike(product.id, baseLikeTotal);
+  }
 
   const uniqueColors = getUniqueColors(product.variants);
   const [selectedColor, setSelectedColor] = useState<string>(
@@ -55,19 +72,19 @@ export function ProductCard({
 
         <button
           type="button"
-          onClick={() => setWishlisted((prev) => !prev)}
+          onClick={handleLikeClick}
           aria-label={
-            wishlisted
-              ? `Remove ${product.name} from wishlist`
-              : `Save ${product.name} to wishlist`
+            liked ? `Unlike ${product.name}` : `Like ${product.name}`
           }
-          className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#111111] shadow-xs transition hover:scale-105"
+          aria-pressed={liked}
+          className="absolute top-3 right-3 z-10 flex h-8 items-center gap-1 rounded-full bg-white/95 px-2.5 text-[#111111] shadow-xs transition hover:scale-105 active:scale-95"
         >
           <Heart
-            className={`h-4 w-4 ${
-              wishlisted ? "fill-[#111111] text-[#111111]" : "stroke-[1.75]"
-            }`}
+            className={`h-4 w-4 transition-transform duration-200 ease-out ${
+              likePulse ? "scale-150" : "scale-100"
+            } ${liked ? "fill-red-600 text-red-600" : "stroke-[1.75]"}`}
           />
+          <span className="text-[11px] font-semibold tabular-nums">{likeTotal}</span>
         </button>
       </div>
 

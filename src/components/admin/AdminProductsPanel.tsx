@@ -32,6 +32,7 @@ interface ProductDraft {
   featured: boolean;
   isNewArrival: boolean;
   isPublished: boolean;
+  likeBoost: string;
 }
 
 interface VariantDraft {
@@ -59,6 +60,7 @@ const EMPTY_DRAFT: ProductDraft = {
   featured: true,
   isNewArrival: true,
   isPublished: true,
+  likeBoost: "0",
 };
 
 const inputClass =
@@ -119,6 +121,7 @@ function productToDraft(product: Product): ProductDraft {
     featured: product.featured,
     isNewArrival: product.isNewArrival,
     isPublished: product.isPublished,
+    likeBoost: String(product.likeBoost ?? 0),
   };
 }
 
@@ -313,6 +316,7 @@ export function AdminProductsPanel({
       featured: draft.featured,
       isNewArrival: draft.isNewArrival,
       isPublished: draft.isPublished,
+      likeBoost: Math.max(0, Math.floor(Number(draft.likeBoost) || 0)),
       tags: tags.length > 0 ? tags : [draft.category],
       createdAt: original ? original.createdAt : now,
       updatedAt: now,
@@ -446,6 +450,18 @@ export function AdminProductsPanel({
                 min={500}
                 value={draft.priceNaira}
                 onChange={(e) => patchDraft({ priceNaira: e.target.value })}
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}>Starting Likes</label>
+              <input
+                type="number"
+                min={0}
+                value={draft.likeBoost}
+                onChange={(e) => patchDraft({ likeBoost: e.target.value })}
+                placeholder="0"
                 className={inputClass}
               />
             </div>
