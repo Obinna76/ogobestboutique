@@ -1,9 +1,21 @@
 import { getPublishedProducts } from "@/lib/data/products";
 import { ProductCard } from "@/components/shop/ProductCard";
+import { CATEGORIES } from "@/lib/constants/store";
+import type { Product } from "@/types/store";
+
+const PER_CATEGORY_LIMIT = 6;
 
 export async function NewArrivalsSection() {
   const products = await getPublishedProducts();
-  const arrivals = products.filter((p) => p.isNewArrival).slice(0, 6);
+  const arrivals = products.filter((p) => p.isNewArrival);
+
+  // One group per category, in the order defined in CATEGORIES.
+  const groups = CATEGORIES.map((category) => ({
+    category,
+    items: arrivals
+      .filter((p) => p.category === category.slug)
+      .slice(0, PER_CATEGORY_LIMIT) as Product[],
+  })).filter((group) => group.items.length > 0);
 
   return (
     <section id="new-arrivals" className="bg-surface py-14 sm:py-16">
@@ -20,9 +32,32 @@ export async function NewArrivalsSection() {
           </p>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {arrivals.map((product) => (
-            <ProductCard key={product.id} product={product} />
+        <div className="mt-10 space-y-12">
+          {groups.map(({ category, items }) => (
+            <div key={category.slug}>
+              <h3 className="font-sans text-lg font-bold text-[#111111] sm:text-xl">
+                {category.name}
+              </h3>
+
+              {/* Mobile & tablet: one horizontal scrolling row. The next card peeks in so users know to swipe. */}
+              <div className="-mx-4 mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 scroll-px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:hidden [&::-webkit-scrollbar]:hidden">
+                {items.map((product) => (
+                  <div
+                    key={product.id}
+                    className="w-[72%] shrink-0 snap-start sm:w-[45%]"
+                  >
+                    <ProductCard product={product} />
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop: a grid, no sideways scrolling. */}
+              <div className="mt-4 hidden grid-cols-4 gap-x-6 gap-y-10 lg:grid">
+                {items.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </div>
