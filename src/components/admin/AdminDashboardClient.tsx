@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -43,8 +44,8 @@ function useIsClient(): boolean {
 export function AdminDashboardClient() {
   const isClient = useIsClient();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const router = useRouter();
 
   const products = useAdminStore((state) => state.products);
   const settings = useAdminStore((state) => state.settings);
@@ -63,14 +64,8 @@ export function AdminDashboardClient() {
   const updateSettings = useAdminStore((state) => state.updateSettings);
 
   const orders = useAdminStore((state) => state.orders);
-  const updatePaymentStatus = useAdminStore(
-    (state) => state.updatePaymentStatus,
-  );
   const deleteOrder = useAdminStore((state) => state.deleteOrder);
   const clearAllOrders = useAdminStore((state) => state.clearAllOrders);
-  const pushTrackingCheckpoint = useAdminStore(
-    (state) => state.pushTrackingCheckpoint,
-  );
 
   const pendingOrdersCount = useMemo(
     () =>
@@ -124,8 +119,8 @@ export function AdminDashboardClient() {
     : "Today";
 
   function handleManageOrder(orderId: string) {
-    setSelectedOrderId(orderId);
-    setActiveTab("orders");
+    setMobileNavOpen(false);
+    router.push(`/admin/orders/${orderId}`);
   }
 
   function handleSelectTab(tab: AdminTab) {
@@ -389,9 +384,7 @@ export function AdminDashboardClient() {
             {activeTab === "orders" && (
               <AdminOrdersPanel
                 orders={orders}
-                initialSelectedOrderId={selectedOrderId}
-                onUpdatePaymentStatus={updatePaymentStatus}
-                onPushTrackingUpdate={pushTrackingCheckpoint}
+                onOpenOrder={handleManageOrder}
                 onDeleteOrder={deleteOrder}
                 onClearAllOrders={clearAllOrders}
               />
