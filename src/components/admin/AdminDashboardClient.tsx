@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
@@ -152,23 +153,22 @@ export function AdminDashboardClient() {
         {/* Brand Header */}
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#111111] text-xs font-extrabold text-white">
-              OB
-            </span>
-            <div>
-              <p className="font-sans text-sm font-extrabold tracking-wide text-[#111111]">
-                OGOBEST
-              </p>
-              <p className="text-[10px] font-medium text-[#6E6A63]">
-                Store Admin
-              </p>
-            </div>
+            <Image
+              src="/images/logo.webp"
+              alt="OgoBest Boutique"
+              width={1024}
+              height={1024}
+              className="h-12 w-auto"
+            />
+            <p className="text-[10px] font-medium text-[#6E6A63]">
+              Store Admin
+            </p>
           </Link>
 
           <Link
             href="/"
             title="Back to Storefront"
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-[#DED9D0] bg-white text-[#111111] hover:border-[#111111]"
+            className="hidden h-7 w-7 items-center justify-center rounded-full border border-[#DED9D0] bg-white text-[#111111] hover:border-[#111111] lg:flex"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </Link>

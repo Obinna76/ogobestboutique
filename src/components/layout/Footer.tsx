@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Accessibility, Clock, MapPin, MessageCircle, Phone } from "lucide-react";
 import { CATEGORIES, STORE_INFO } from "@/lib/constants/store";
@@ -18,11 +19,14 @@ export function Footer() {
       <div className="border-t border-[#ECE8E1] bg-canvas">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-10">
           <div className="lg:col-span-2">
-            <Link
-              href="/"
-              className="font-sans text-base font-extrabold tracking-[0.16em] uppercase text-ink"
-            >
-              OGOBEST BOUTIQUE
+            <Link href="/" className="inline-flex text-ink" aria-label="OgoBest Boutique Home">
+              <Image
+                src="/images/logo.webp"
+                alt="OgoBest Boutique"
+                width={1024}
+                height={1024}
+                className="h-20 w-auto"
+              />
             </Link>
             <p className="mt-3 max-w-md text-xs leading-relaxed text-ink-muted sm:text-sm">
               {STORE_INFO.description}
