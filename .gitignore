@@ -26,3 +26,8 @@ yarn-error.log*
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Catalog image pipeline: model download and review sheet (originals are tracked)
+assets/models/
+assets/contact-sheet.jpg
+assets/cloudinary-migration-log.json

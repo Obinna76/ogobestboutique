@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { optimizedImageUrl } from "@/lib/cloudinary/image";
+import { ProductImage } from "@/components/shop/ProductImage";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
@@ -49,16 +49,15 @@ export function ProductCard({
 
   return (
     <article className="group flex flex-col">
-      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#EFEDE8]">
+      <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#E3DCCF]">
         <Link
           href={`/shop/product/${product.slug}`}
           className="block h-full w-full"
           aria-label={`View ${product.name}`}
         >
-          <Image
+          <ProductImage
             src={optimizedImageUrl(activeImage?.url || "/images/placeholder-product.svg", 800)}
             alt={activeImage?.alt || product.name}
-            fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />

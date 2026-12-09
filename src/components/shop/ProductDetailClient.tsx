@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { ProductImage } from "@/components/shop/ProductImage";
 import { useMemo, useState } from "react";
 import {
   Check,
@@ -171,11 +171,10 @@ export function ProductDetailClient({
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
           {/* Left: Gallery */}
           <div className="lg:col-span-6">
-            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#EFEDE8]">
-              <Image
+            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#E3DCCF]">
+              <ProductImage
                 src={displayImage?.url || "/images/placeholder-product.svg"}
                 alt={displayImage?.alt || product.name}
-                fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
@@ -191,16 +190,15 @@ export function ProductDetailClient({
                       key={img.publicId || idx}
                       type="button"
                       onClick={() => setActiveImageIndex(idx)}
-                      className={`relative aspect-[4/5] overflow-hidden rounded-lg bg-[#EFEDE8] transition ${
+                      className={`relative aspect-[4/5] overflow-hidden rounded-lg bg-[#E3DCCF] transition ${
                         isActive
                           ? "ring-2 ring-[#111111] ring-offset-2"
                           : "opacity-75 hover:opacity-100"
                       }`}
                     >
-                      <Image
+                      <ProductImage
                         src={img.url}
                         alt={img.alt}
-                        fill
                         sizes="120px"
                         className="object-cover"
                       />
