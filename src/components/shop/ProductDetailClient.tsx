@@ -379,7 +379,7 @@ export function ProductDetailClient({
                 type="button"
                 disabled={!isAvailable}
                 onClick={handleAddToBag}
-                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-[4px] bg-[#111111] px-6 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] disabled:cursor-not-allowed disabled:bg-[#9E9990]"
+                className="inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-[4px] bg-[#111111] px-6 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] disabled:cursor-not-allowed disabled:bg-[#9E9990] sm:w-auto sm:flex-1"
               >
                 {addedFeedback ? (
                   <>
