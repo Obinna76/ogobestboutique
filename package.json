@@ -8,9 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "seed:products": "tsx --env-file=.env scripts/seed-products.ts",
-    "images:catalog": "tsx scripts/process-catalog-images.ts",
-    "images:cloudinary": "tsx --env-file=.env scripts/reprocess-cloudinary-images.ts"
+    "seed:products": "tsx --env-file=.env scripts/seed-products.ts"
   },
   "engines": {
     "node": "22.x"
