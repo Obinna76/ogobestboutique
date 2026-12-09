@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Eye, EyeOff, ImagePlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, Eye, EyeOff, ImagePlus, Pencil, Plus, Search, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants/store";
 import { getProductTotalStock } from "@/lib/utils/catalog";
 import { MAX_PRODUCT_IMAGES, uploadProductImages } from "@/lib/cloudinary/upload";
@@ -48,7 +48,53 @@ interface VariantDraft {
   imageIndex?: number;
 }
 
+interface ColorOption {
+  name: string;
+  colorHex: string;
+}
+
 type FormState = { mode: "add" } | { mode: "edit"; product: Product } | null;
+
+const SIZE_PRESETS = ["XS", "S", "M", "L", "XL", "XXL", "One Size"];
+
+const COLOR_PRESETS: ColorOption[] = [
+  { name: "Cream", colorHex: "#EFEAE1" },
+  { name: "Oat", colorHex: "#DDD4C6" },
+  { name: "Sand", colorHex: "#C7B8A1" },
+  { name: "Camel", colorHex: "#C9A88E" },
+  { name: "Tan", colorHex: "#D5B297" },
+  { name: "Cognac", colorHex: "#8C583A" },
+  { name: "Espresso", colorHex: "#4A3228" },
+  { name: "Olive", colorHex: "#555B4A" },
+  { name: "Navy", colorHex: "#1E2A44" },
+  { name: "Grey", colorHex: "#8A8A8A" },
+  { name: "Charcoal", colorHex: "#1F1F1F" },
+  { name: "Black", colorHex: "#141414" },
+  { name: "White", colorHex: "#FFFFFF" },
+];
+
+function sameText(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+function uniqueValues(values: string[]): string[] {
+  const out: string[] = [];
+  for (const value of values) {
+    if (!out.some((o) => sameText(o, value))) out.push(value);
+  }
+  return out;
+}
+
+/** Preset colours plus any colour the product already uses. */
+function buildColorOptions(existing: ProductVariant[]): ColorOption[] {
+  const options = [...COLOR_PRESETS];
+  for (const variant of existing) {
+    if (!options.some((o) => sameText(o.name, variant.color))) {
+      options.push({ name: variant.color, colorHex: variant.colorHex });
+    }
+  }
+  return options;
+}
 
 const EMPTY_DRAFT: ProductDraft = {
   name: "",
@@ -143,6 +189,13 @@ export function AdminProductsPanel({
   const [formState, setFormState] = useState<FormState>(null);
   const [draft, setDraft] = useState<ProductDraft>(EMPTY_DRAFT);
   const [variants, setVariants] = useState<VariantDraft[]>([]);
+  const [sizeOptions, setSizeOptions] = useState<string[]>(SIZE_PRESETS);
+  const [colorOptions, setColorOptions] = useState<ColorOption[]>(COLOR_PRESETS);
+  const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
+  const [variantSearch, setVariantSearch] = useState("");
+  const [customSize, setCustomSize] = useState("");
+  const [customColor, setCustomColor] = useState({ name: "", colorHex: "#C9A88E" });
   const [keptImages, setKeptImages] = useState<ProductImage[]>([]);
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -181,7 +234,14 @@ export function AdminProductsPanel({
 
   function openAddForm() {
     setDraft(EMPTY_DRAFT);
-    setVariants([blankVariantDraft()]);
+    setVariants([]);
+    setSizeOptions(SIZE_PRESETS);
+    setColorOptions(COLOR_PRESETS);
+    setSelectedSizes([]);
+    setSelectedColors([]);
+    setVariantSearch("");
+    setCustomSize("");
+    setCustomColor({ name: "", colorHex: "#C9A88E" });
     setKeptImages([]);
     setNewFiles([]);
     setSaveError(null);
@@ -189,8 +249,17 @@ export function AdminProductsPanel({
   }
 
   function openEditForm(product: Product) {
+    const sizes = uniqueValues(product.variants.map((v) => v.size));
+    const colors = uniqueValues(product.variants.map((v) => v.color));
     setDraft(productToDraft(product));
     setVariants(product.variants.map(variantToDraft));
+    setSizeOptions(uniqueValues([...SIZE_PRESETS, ...sizes]));
+    setColorOptions(buildColorOptions(product.variants));
+    setSelectedSizes(sizes);
+    setSelectedColors(colors);
+    setVariantSearch("");
+    setCustomSize("");
+    setCustomColor({ name: "", colorHex: "#C9A88E" });
     setKeptImages(product.images);
     setNewFiles([]);
     setSaveError(null);
@@ -200,6 +269,85 @@ export function AdminProductsPanel({
   function closeForm() {
     setFormState(null);
     setSaveError(null);
+  }
+
+  /** Rebuild the size × colour rows from the picks, keeping stock already typed. */
+  function syncVariants(
+    sizes: string[],
+    colors: string[],
+    options: ColorOption[] = colorOptions,
+  ) {
+    setVariants((prev) => {
+      const next: VariantDraft[] = [];
+      for (const size of sizes) {
+        for (const color of colors) {
+          const existing = prev.find(
+            (v) => sameText(v.size, size) && sameText(v.color, color),
+          );
+          if (existing) {
+            next.push(existing);
+            continue;
+          }
+          const option = options.find((o) => sameText(o.name, color));
+          next.push({
+            ...blankVariantDraft(),
+            size,
+            color,
+            colorHex: option?.colorHex ?? "#C9A88E",
+            stock: "0",
+          });
+        }
+      }
+      return next;
+    });
+  }
+
+  function toggleSize(size: string) {
+    const next = selectedSizes.some((s) => sameText(s, size))
+      ? selectedSizes.filter((s) => !sameText(s, size))
+      : [...selectedSizes, size];
+    setSelectedSizes(next);
+    syncVariants(next, selectedColors);
+  }
+
+  function toggleColor(color: string) {
+    const next = selectedColors.some((c) => sameText(c, color))
+      ? selectedColors.filter((c) => !sameText(c, color))
+      : [...selectedColors, color];
+    setSelectedColors(next);
+    syncVariants(selectedSizes, next);
+  }
+
+  function addCustomSize() {
+    const size = customSize.trim();
+    if (!size) return;
+    if (!sizeOptions.some((s) => sameText(s, size))) {
+      setSizeOptions((prev) => [...prev, size]);
+    }
+    if (!selectedSizes.some((s) => sameText(s, size))) toggleSize(size);
+    setCustomSize("");
+  }
+
+  function addCustomColor() {
+    const name = customColor.name.trim();
+    if (!name) return;
+    const options = colorOptions.some((o) => sameText(o.name, name))
+      ? colorOptions
+      : [...colorOptions, { name, colorHex: customColor.colorHex }];
+    setColorOptions(options);
+    if (!selectedColors.some((c) => sameText(c, name))) {
+      const next = [...selectedColors, name];
+      setSelectedColors(next);
+      syncVariants(selectedSizes, next, options);
+    }
+    setCustomColor((prev) => ({ ...prev, name: "" }));
+  }
+
+  /** One photo per colour: applied to every size row of that colour. */
+  function setColorPhoto(color: string, imageIndex: number | undefined) {
+    setVariants((prev) =>
+      prev.map((v) => (sameText(v.color, color) ? { ...v, imageIndex } : v)),
+    );
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -599,99 +747,252 @@ export function AdminProductsPanel({
           </div>
 
           {/* Variants */}
-          <div className="mt-6">
-            <div className="flex items-center justify-between">
-              <label className={labelClass}>Sizes, Colours &amp; Stock</label>
-              <button
-                type="button"
-                onClick={() => setVariants((prev) => [...prev, blankVariantDraft()])}
-                className="inline-flex items-center gap-1 rounded-full border border-[#DED9D0] px-3 py-1 text-[11px] font-semibold text-[#111111] hover:border-[#111111]"
-              >
-                <Plus className="h-3 w-3" />
-                Add variant
-              </button>
+          <div className="mt-6 space-y-4">
+            <label className={labelClass}>Sizes, Colours &amp; Stock</label>
+
+            {/* Colours */}
+            <div className="rounded-xl border border-[#ECE8E1] bg-white p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">
+                  Colours (tap to select)
+                </p>
+                <div className="relative w-44">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#6E6A63]" />
+                  <input
+                    type="search"
+                    value={variantSearch}
+                    onChange={(e) => setVariantSearch(e.target.value)}
+                    placeholder="Search colour..."
+                    className="h-8 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] pr-2.5 pl-8 text-xs text-[#111111]"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {colorOptions
+                  .filter((o) => {
+                    const q = variantSearch.trim().toLowerCase();
+                    return !q || o.name.toLowerCase().includes(q);
+                  })
+                  .map((option) => {
+                    const on = selectedColors.some((c) => sameText(c, option.name));
+                    return (
+                      <button
+                        key={option.name}
+                        type="button"
+                        onClick={() => toggleColor(option.name)}
+                        aria-pressed={on}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                          on
+                            ? "border-[#111111] bg-[#111111] text-white"
+                            : "border-[#DED9D0] bg-white text-[#111111] hover:border-[#111111]"
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 rounded-full border border-black/15"
+                          style={{ backgroundColor: option.colorHex }}
+                        />
+                        {on && <Check className="h-3 w-3" />}
+                        {option.name}
+                      </button>
+                    );
+                  })}
+                {colorOptions.every(
+                  (o) => !o.name.toLowerCase().includes(variantSearch.trim().toLowerCase()),
+                ) && (
+                  <p className="text-xs text-[#6E6A63]">
+                    No colour matches &quot;{variantSearch}&quot;. Add it below.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-[#ECE8E1] pt-3">
+                <div className="min-w-[10rem] flex-1">
+                  <label className="block text-[10px] font-semibold text-[#6E6A63]">New colour name</label>
+                  <input
+                    type="text"
+                    value={customColor.name}
+                    onChange={(e) => setCustomColor((prev) => ({ ...prev, name: e.target.value }))}
+                    placeholder="e.g. Terracotta"
+                    className="mt-1 h-9 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] px-2.5 text-xs text-[#111111]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-[#6E6A63]">Swatch</label>
+                  <input
+                    type="color"
+                    value={customColor.colorHex}
+                    onChange={(e) => setCustomColor((prev) => ({ ...prev, colorHex: e.target.value }))}
+                    className="mt-1 h-9 w-12 rounded-lg border border-[#DED9D0] bg-white p-1"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={addCustomColor}
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-[#DED9D0] px-3.5 text-[11px] font-semibold text-[#111111] hover:border-[#111111]"
+                >
+                  <Plus className="h-3 w-3" />
+                  Add colour
+                </button>
+              </div>
             </div>
 
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {variants.map((v) => (
-                <div
-                  key={v.key}
-                  className="space-y-2 rounded-xl border border-[#ECE8E1] bg-white p-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] text-[#6E6A63]">
-                      {v.isNew ? "New variant (SKU on save)" : v.sku}
-                    </span>
+            {/* Sizes */}
+            <div className="rounded-xl border border-[#ECE8E1] bg-white p-3">
+              <p className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">
+                Sizes (tap to select)
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {sizeOptions.map((size) => {
+                  const on = selectedSizes.some((s) => sameText(s, size));
+                  return (
                     <button
+                      key={size}
                       type="button"
-                      disabled={variants.length === 1}
-                      onClick={() =>
-                        setVariants((prev) => prev.filter((x) => x.key !== v.key))
-                      }
-                      aria-label="Remove variant"
-                      className="flex h-6 w-6 items-center justify-center rounded text-[#6E6A63] hover:bg-[#F7F5F2] hover:text-red-700 disabled:opacity-30"
+                      onClick={() => toggleSize(size)}
+                      aria-pressed={on}
+                      className={`inline-flex items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                        on
+                          ? "border-[#111111] bg-[#111111] text-white"
+                          : "border-[#DED9D0] bg-white text-[#111111] hover:border-[#111111]"
+                      }`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      {on && <Check className="h-3 w-3" />}
+                      {size}
                     </button>
-                  </div>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex items-end gap-2 border-t border-[#ECE8E1] pt-3">
+                <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
+                  <label className="block text-[10px] font-semibold text-[#6E6A63]">Other size</label>
+                  <input
+                    type="text"
+                    value={customSize}
+                    onChange={(e) => setCustomSize(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustomSize();
+                      }
+                    }}
+                    placeholder="e.g. 42"
+                    className="mt-1 h-9 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] px-2.5 text-xs text-[#111111]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={addCustomSize}
+                  className="inline-flex h-9 items-center gap-1 rounded-full border border-[#DED9D0] px-3.5 text-[11px] font-semibold text-[#111111] hover:border-[#111111]"
+                >
+                  <Plus className="h-3 w-3" />
+                  Add size
+                </button>
+              </div>
+            </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[10px] font-semibold text-[#6E6A63]">Size</label>
-                      <input
-                        type="text"
-                        value={v.size}
-                        onChange={(e) => patchVariant(v.key, { size: e.target.value })}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] px-2.5 text-xs text-[#111111]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-[#6E6A63]">Stock</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={v.stock}
-                        onChange={(e) => patchVariant(v.key, { stock: e.target.value })}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] px-2.5 text-xs text-[#111111]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-[#6E6A63]">Colour name</label>
-                      <input
-                        type="text"
-                        value={v.color}
-                        onChange={(e) => patchVariant(v.key, { color: e.target.value })}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] px-2.5 text-xs text-[#111111]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-semibold text-[#6E6A63]">Swatch</label>
-                      <input
-                        type="color"
-                        value={v.colorHex}
-                        onChange={(e) => patchVariant(v.key, { colorHex: e.target.value })}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#DED9D0] bg-white p-1"
-                      />
-                    </div>
-                    <div className="col-span-2">
-                      <label className="block text-[10px] font-semibold text-[#6E6A63]">
-                        Price override (₦, optional)
-                      </label>
-                      <input
-                        type="number"
-                        min={500}
-                        value={v.priceOverrideNaira}
-                        onChange={(e) =>
-                          patchVariant(v.key, { priceOverrideNaira: e.target.value })
-                        }
-                        placeholder={`Product price: ${draft.priceNaira || "0"}`}
-                        className="mt-1 h-9 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] px-2.5 text-xs text-[#111111]"
-                      />
-                    </div>
+            {/* Stock grid */}
+            {selectedSizes.length > 0 && selectedColors.length > 0 ? (
+              <div className="rounded-xl border border-[#ECE8E1] bg-white p-3">
+                <p className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">
+                  Stock per size × colour
+                </p>
+                <div className="mt-3 overflow-x-auto">
+                  <div
+                    className="grid w-max gap-2"
+                    style={{
+                      gridTemplateColumns: `4rem repeat(${selectedColors.length}, minmax(6rem, 1fr))`,
+                    }}
+                  >
+                    <div />
+                    {selectedColors.map((color) => {
+                      const option = colorOptions.find((o) => sameText(o.name, color));
+                      return (
+                        <div
+                          key={color}
+                          className="flex items-center gap-1.5 text-[11px] font-semibold text-[#111111]"
+                        >
+                          <span
+                            className="h-3 w-3 rounded-full border border-black/15"
+                            style={{ backgroundColor: option?.colorHex }}
+                          />
+                          {color}
+                        </div>
+                      );
+                    })}
+
+                    {selectedSizes.map((size) => (
+                      <div key={size} className="contents">
+                        <div className="flex items-center text-xs font-bold text-[#111111]">
+                          {size}
+                        </div>
+                        {selectedColors.map((color) => {
+                          const cell = variants.find(
+                            (v) => sameText(v.size, size) && sameText(v.color, color),
+                          );
+                          if (!cell) return <div key={color} />;
+                          return (
+                            <input
+                              key={color}
+                              type="number"
+                              min={0}
+                              value={cell.stock}
+                              aria-label={`Stock for ${size} ${color}`}
+                              onChange={(e) => patchVariant(cell.key, { stock: e.target.value })}
+                              className="h-9 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] px-2.5 text-xs text-[#111111]"
+                            />
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
-            </div>
+
+                {/* Photo per colour */}
+                <p className="mt-4 text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">
+                  Photo for each colour
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {selectedColors.map((color) => {
+                    const current = variants.find((v) => sameText(v.color, color))?.imageIndex;
+                    return (
+                      <label
+                        key={color}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[#ECE8E1] px-3 py-2 text-xs font-semibold text-[#111111]"
+                      >
+                        {color}
+                        <select
+                          value={current === undefined ? "" : String(current)}
+                          onChange={(e) =>
+                            setColorPhoto(
+                              color,
+                              e.target.value === "" ? undefined : Number(e.target.value),
+                            )
+                          }
+                          className="h-8 rounded-lg border border-[#DED9D0] bg-[#F7F5F2] px-2 text-xs font-normal text-[#111111]"
+                        >
+                          <option value="">Auto (first photo)</option>
+                          {keptImages.map((_, i) => (
+                            <option key={`kept-${i}`} value={i}>
+                              Photo {i + 1}
+                            </option>
+                          ))}
+                          {newFiles.map((_, i) => (
+                            <option key={`new-${i}`} value={keptImages.length + i}>
+                              New photo {i + 1}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-xl border border-dashed border-[#DED9D0] p-4 text-center text-xs text-[#6E6A63]">
+                Pick at least one colour and one size to set stock.
+              </p>
+            )}
           </div>
 
           {/* Footer */}
