@@ -52,7 +52,7 @@ export const MOCK_PRODUCTS: Product[] = [
     images: [
       {
         publicId: "mock/mens-overshirt-black",
-        url: "/images/catalog/prod-mens-overshirt-1200.jpg",
+        url: "/images/prod-mens-overshirt.jpg",
         alt: "Structured Utility Overshirt in Jet Black",
       },
       {
@@ -85,7 +85,7 @@ export const MOCK_PRODUCTS: Product[] = [
     images: [
       {
         publicId: "mock/shoe-loafer-espresso",
-        url: "/images/catalog/prod-loafer-1200.jpg",
+        url: "/images/prod-loafer.jpg",
         alt: "Classic Leather Penny Loafer in Espresso",
       },
       {
