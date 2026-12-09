@@ -29,7 +29,7 @@ export function Footer() {
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1 text-[11px] font-medium text-ink">
-                Women-owned boutique
+                Unisex boutique
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 py-1 text-[11px] font-medium text-ink">
                 <Accessibility className="h-3.5 w-3.5" />

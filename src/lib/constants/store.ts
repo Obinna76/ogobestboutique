@@ -4,7 +4,7 @@ export const STORE_INFO = {
   name: "OgoBest Boutique",
   tagline: "Curated fashion, shoes, bags & accessories in Enugu.",
   description:
-    "OgoBest Boutique is a women-owned fashion boutique at Ogbete Main Market, Holy Ghost Park, Enugu. Shop women's wear, men's wear, shoes, bags, and accessories online with pickup or nationwide delivery.",
+    "OgoBest Boutique is a Unisex fashion boutique at Ogbete Main Market, Holy Ghost Park, Enugu. Shop women's wear, men's wear, shoes, bags, and accessories online with pickup or nationwide delivery.",
   address: {
     street: "Ogbete Main Market, Holy Ghost Park",
     city: "Enugu",
@@ -23,7 +23,7 @@ export const STORE_INFO = {
   phoneHref: "tel:+2347083316507",
   whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2347083316507",
   highlights: [
-    "Women-owned business",
+    "Unisex business",
     "Wheelchair-friendly entrance",
     "In-store shopping, pickup & delivery",
   ],

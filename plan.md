@@ -5,7 +5,7 @@
 - **Physical Location**: Ogbete Main Market, Holy Ghost Park, Enugu 400102, Nigeria
 - **Hours**: Monday – Saturday, 8:00 AM – 4:00 PM (Closed Sundays)
 - **Phone / WhatsApp**: `+234 708 331 6507`
-- **Highlights**: Women-owned, wheelchair-friendly entrance; In-store shopping, pickup, and delivery
+- **Highlights**: Unisex, wheelchair-friendly entrance; In-store shopping, pickup, and delivery
 - **Categories**: Women's Wear, Men's Wear, Shoes, Bags, Accessories
 - **Stack**: Next.js (App Router) + TypeScript (`strict`) + Tailwind CSS + Cloudinary + Firebase (Firestore, Auth, Admin SDK) + Paystack + Zod
 
@@ -42,7 +42,7 @@
   - Category links (Women's Wear, Men's Wear, Shoes, Bags, Accessories)
   - Search bar/modal trigger, **Track Order** link, and Cart drawer trigger with item count
 - Build **Footer**:
-  - Ogbete Main Market address, Mon–Sat 8:00 AM–4:00 PM hours, phone/WhatsApp link, and accessibility / women-owned badges
+  - Ogbete Main Market address, Mon–Sat 8:00 AM–4:00 PM hours, phone/WhatsApp link, and accessibility / Unisex badges
 - Build **Home Page (`/`)** sections based on your UI:
   - Hero banner, Category showcase cards, Featured / New Arrivals grid, Why Shop With Us / Visit Our Enugu Store strip
 - Populate with typed mock products so all visuals and mobile responsiveness can be tested immediately.

@@ -124,7 +124,7 @@ export default function VisitUsPage() {
                       Highlights
                     </p>
                     <p className="mt-0.5 text-xs font-semibold leading-relaxed text-[#111111]">
-                      Women-owned · Wheelchair-friendly entrance
+                      Unisex · Wheelchair-friendly entrance
                     </p>
                   </div>
                 </div>
