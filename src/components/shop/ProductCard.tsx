@@ -4,7 +4,7 @@ import { optimizedImageUrl } from "@/lib/cloudinary/image";
 import { ProductImage } from "@/components/shop/ProductImage";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import type { Product } from "@/types/store";
 import { formatNaira } from "@/lib/utils/currency";
 import { getProductTotalStock, getUniqueColors } from "@/lib/utils/catalog";
@@ -41,11 +41,35 @@ export function ProductCard({
   const [selectedColor, setSelectedColor] = useState<string>(
     uniqueColors[0]?.color ?? "",
   );
+  // The photo shown on the card. Color dots and arrows both change this.
+  const [imageIndex, setImageIndex] = useState<number>(
+    uniqueColors[0]?.imageIndex ?? 0,
+  );
 
-  const activeColorMeta = uniqueColors.find((c) => c.color === selectedColor);
-  const imageIndex = activeColorMeta?.imageIndex ?? 0;
   const activeImage = product.images[imageIndex] ?? product.images[0];
   const totalStock = getProductTotalStock(product);
+  const hasMultipleImages = product.images.length > 1;
+
+  function selectColor(color: string, index?: number) {
+    setSelectedColor(color);
+    if (
+      typeof index === "number" &&
+      index >= 0 &&
+      index < product.images.length
+    ) {
+      setImageIndex(index);
+    }
+  }
+
+  function showImage(step: number) {
+    const count = product.images.length;
+    if (count === 0) return;
+    const next = (imageIndex + step + count) % count;
+    setImageIndex(next);
+    // Keep the color dot in step with the photo when one matches it.
+    const match = uniqueColors.find((c) => c.imageIndex === next);
+    if (match) setSelectedColor(match.color);
+  }
 
   return (
     <article className="group flex flex-col">
@@ -62,6 +86,27 @@ export function ProductCard({
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
         </Link>
+
+        {hasMultipleImages && (
+          <>
+            <button
+              type="button"
+              onClick={() => showImage(-1)}
+              aria-label={`Previous image of ${product.name}`}
+              className="absolute top-1/2 left-2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#DED9D0] bg-white/90 text-[#111111] shadow-sm transition hover:bg-white lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => showImage(1)}
+              aria-label={`Next image of ${product.name}`}
+              className="absolute top-1/2 right-2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#DED9D0] bg-white/90 text-[#111111] shadow-sm transition hover:bg-white lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </>
+        )}
 
         {totalStock <= 0 && (
           <span className="absolute top-3 left-3 z-10 rounded-[4px] bg-[#111111]/85 px-2.5 py-1 text-[10px] font-semibold tracking-wider text-white uppercase">
@@ -113,7 +158,7 @@ export function ProductCard({
                 <button
                   key={swatch.color}
                   type="button"
-                  onClick={() => setSelectedColor(swatch.color)}
+                  onClick={() => selectColor(swatch.color, swatch.imageIndex)}
                   title={swatch.color}
                   aria-label={`Select color ${swatch.color}`}
                   className={`h-3 w-3 rounded-full border border-black/15 transition ${

@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { ProductImage } from "@/components/shop/ProductImage";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   MapPin,
   MessageCircle,
   Minus,
@@ -59,6 +61,7 @@ export function ProductDetailClient({
   const [activeImageIndex, setActiveImageIndex] = useState<number>(
     firstInStock?.imageIndex ?? 0,
   );
+  const photoRef = useRef<HTMLDivElement>(null);
   const [quantity, setQuantity] = useState<number>(1);
   const [addedFeedback, setAddedFeedback] = useState(false);
   const [descOpen, setDescOpen] = useState(true);
@@ -79,6 +82,18 @@ export function ProductDetailClient({
   const displayImage =
     product.images[activeImageIndex] ?? product.images[0];
 
+  function showPrevImage() {
+    if (product.images.length === 0) return;
+    setActiveImageIndex(
+      (activeImageIndex - 1 + product.images.length) % product.images.length,
+    );
+  }
+
+  function showNextImage() {
+    if (product.images.length === 0) return;
+    setActiveImageIndex((activeImageIndex + 1) % product.images.length);
+  }
+
   function handleColorSelect(color: string, imageIndex?: number) {
     setSelectedColor(color);
     setQuantity(1);
@@ -88,6 +103,17 @@ export function ProductDetailClient({
       imageIndex < product.images.length
     ) {
       setActiveImageIndex(imageIndex);
+    }
+
+    // On small screens the photo sits above the color row; bring it into view
+    // so the user sees the color they picked.
+    const photo = photoRef.current;
+    if (photo && window.matchMedia("(max-width: 1023px)").matches) {
+      const rect = photo.getBoundingClientRect();
+      const fullyVisible = rect.top >= 0 && rect.bottom <= window.innerHeight;
+      if (!fullyVisible) {
+        photo.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     }
 
     // Keep current size if it has stock in the new color; otherwise pick first in-stock size for this color
@@ -171,7 +197,10 @@ export function ProductDetailClient({
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
           {/* Left: Gallery */}
           <div className="lg:col-span-6">
-            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-[#E3DCCF]">
+            <div
+              ref={photoRef}
+              className="group relative aspect-[4/5] w-full scroll-mt-24 overflow-hidden rounded-2xl bg-[#E3DCCF]"
+            >
               <ProductImage
                 src={displayImage?.url || "/images/placeholder-product.svg"}
                 alt={displayImage?.alt || product.name}
@@ -179,6 +208,27 @@ export function ProductDetailClient({
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
               />
+
+              {product.images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={showPrevImage}
+                    aria-label="Previous image"
+                    className="absolute top-1/2 left-3 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#DED9D0] bg-white/90 text-[#111111] shadow-sm transition hover:bg-white lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={showNextImage}
+                    aria-label="Next image"
+                    className="absolute top-1/2 right-3 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[#DED9D0] bg-white/90 text-[#111111] shadow-sm transition hover:bg-white lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </>
+              )}
             </div>
 
             {product.images.length > 1 && (
