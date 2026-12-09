@@ -261,7 +261,7 @@ export function AdminOverview({
         </div>
 
         <div className="mt-5 grid gap-6 lg:grid-cols-12 lg:items-end">
-          <div className="lg:col-span-4">
+          <div className="min-w-0 lg:col-span-4">
             <p className="font-sans text-3xl font-extrabold tracking-tight text-[#111111] sm:text-4xl">
               {formatNaira(totalRevenueKobo)}
             </p>
@@ -290,7 +290,7 @@ export function AdminOverview({
             </div>
           </div>
 
-          <div className="relative lg:col-span-8">
+          <div className="relative min-w-0 lg:col-span-8">
             <div className="relative w-full overflow-x-auto">
               <svg
                 viewBox={`0 0 ${chartW} ${chartH}`}
@@ -383,7 +383,7 @@ export function AdminOverview({
       {/* Bottom Row: Recent Orders Table + Top Product Spotlight Card */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Recent Orders */}
-        <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6 lg:col-span-8">
+        <div className="min-w-0 rounded-2xl border border-[#ECE8E1] bg-surface p-6 lg:col-span-8">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <h2 className="font-sans text-base font-bold text-[#111111]">
               Recent orders
@@ -476,7 +476,7 @@ export function AdminOverview({
 
         {/* Right Spotlight Product Card (matching Congratulations! top product card) */}
         {currentSpotlight && (
-          <div className="flex flex-col justify-between rounded-2xl border border-[#ECE8E1] bg-gradient-to-b from-[#F7F5F2] to-[#EFECE6] p-6 lg:col-span-4">
+          <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#ECE8E1] bg-gradient-to-b from-[#F7F5F2] to-[#EFECE6] p-6 lg:col-span-4">
             <div>
               <p className="text-[11px] font-semibold tracking-[0.18em] text-[#6E6A63] uppercase">
                 TOP CATALOG PICK
