@@ -66,6 +66,8 @@ export function AdminDashboardClient() {
   const updatePaymentStatus = useAdminStore(
     (state) => state.updatePaymentStatus,
   );
+  const deleteOrder = useAdminStore((state) => state.deleteOrder);
+  const clearAllOrders = useAdminStore((state) => state.clearAllOrders);
   const pushTrackingCheckpoint = useAdminStore(
     (state) => state.pushTrackingCheckpoint,
   );
@@ -390,6 +392,8 @@ export function AdminDashboardClient() {
                 initialSelectedOrderId={selectedOrderId}
                 onUpdatePaymentStatus={updatePaymentStatus}
                 onPushTrackingUpdate={pushTrackingCheckpoint}
+                onDeleteOrder={deleteOrder}
+                onClearAllOrders={clearAllOrders}
               />
             )}
 

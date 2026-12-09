@@ -8,6 +8,8 @@ import {
   saveProductPublished,
   saveProductVariants,
   saveStoreSettings,
+  sendClearAllOrders,
+  sendOrderDelete,
   sendOrderUpdate,
   subscribeToAdminOrders,
   subscribeToAdminProducts,
@@ -36,6 +38,10 @@ interface AdminStoreState {
   updateProduct: (product: Product) => void;
   updateSettings: (partial: Partial<StoreSettings>) => void;
   updatePaymentStatus: (orderId: string, paymentStatus: PaymentStatus) => void;
+  /** Deletes one order. Rejects with a message if the server refuses. */
+  deleteOrder: (orderId: string) => Promise<void>;
+  /** Deletes every order. Resolves with the number removed. */
+  clearAllOrders: () => Promise<number>;
   pushTrackingCheckpoint: (params: {
     orderId: string;
     status: TrackingStatus;
@@ -127,6 +133,10 @@ export const useAdminStore = create<AdminStoreState>()((set, get) => {
       set({ settings: next });
       saveStoreSettings(next).catch(report);
     },
+
+    deleteOrder: (orderId) => sendOrderDelete(orderId),
+
+    clearAllOrders: () => sendClearAllOrders(),
 
     updatePaymentStatus: (orderId, paymentStatus) => {
       sendOrderUpdate(orderId, { type: "payment", paymentStatus }).catch(report);

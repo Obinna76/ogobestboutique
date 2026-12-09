@@ -106,6 +106,39 @@ export function subscribeToAdminOrders(
  * Sends an admin order update to the server. Orders are never written from the
  * browser; the server verifies the admin token and applies the change.
  */
+/** Admin-only: deletes one order on the server. */
+export async function sendOrderDelete(orderId: string): Promise<void> {
+  const user = getClientAuth().currentUser;
+  if (!user) throw new Error("You must be signed in as an admin.");
+  const token = await user.getIdToken();
+
+  const response = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error ?? "Could not delete the order.");
+  }
+}
+
+/** Admin-only: deletes every order on the server. Returns how many were removed. */
+export async function sendClearAllOrders(): Promise<number> {
+  const user = getClientAuth().currentUser;
+  if (!user) throw new Error("You must be signed in as an admin.");
+  const token = await user.getIdToken();
+
+  const response = await fetch("/api/admin/orders", {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = (await response.json().catch(() => ({}))) as { removed?: number; error?: string };
+  if (!response.ok || typeof data.removed !== "number") {
+    throw new Error(data.error ?? "Could not clear the orders.");
+  }
+  return data.removed;
+}
+
 export async function sendOrderUpdate(orderId: string, update: unknown): Promise<Order> {
   const user = getClientAuth().currentUser;
   if (!user) throw new Error("You must be signed in as an admin.");

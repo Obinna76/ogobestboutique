@@ -1,10 +1,34 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CheckoutError } from "@/lib/checkout/create-order";
+import { deleteOrder } from "@/lib/checkout/delete-orders";
 import { updateOrder } from "@/lib/checkout/update-order";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 
 export const dynamic = "force-dynamic";
+
+/** Admin-only: delete one order. */
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ orderId: string }> },
+) {
+  const check = await verifyAdminRequest(request);
+  if (!check.ok) {
+    return NextResponse.json({ error: check.error }, { status: check.status });
+  }
+
+  const { orderId } = await params;
+  try {
+    await deleteOrder(orderId.toLowerCase());
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    if (error instanceof CheckoutError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    console.error("[admin-order-delete]", error);
+    return NextResponse.json({ error: "Could not delete the order." }, { status: 500 });
+  }
+}
 
 const TRACKING_STATUSES = [
   "order_placed",
