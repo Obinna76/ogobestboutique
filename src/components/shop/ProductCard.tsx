@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import type { Product } from "@/types/store";
 import { formatNaira } from "@/lib/utils/currency";
+import { formatCompactCount } from "@/lib/utils/format-count";
 import { getProductTotalStock, getUniqueColors } from "@/lib/utils/catalog";
 import { useAccountStore } from "@/lib/store/account-store";
 
@@ -76,7 +77,7 @@ export function ProductCard({
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#E3DCCF]">
         <Link
           href={`/shop/product/${product.slug}`}
-          className="block h-full w-full"
+          className="relative block h-full w-full"
           aria-label={`View ${product.name}`}
         >
           <ProductImage
@@ -128,7 +129,7 @@ export function ProductCard({
               likePulse ? "scale-150" : "scale-100"
             } ${liked ? "fill-red-600 text-red-600" : "stroke-[1.75]"}`}
           />
-          <span className="text-[11px] font-semibold tabular-nums">{likeTotal}</span>
+          <span className="text-[11px] font-semibold tabular-nums">{formatCompactCount(likeTotal)}</span>
         </button>
       </div>
 

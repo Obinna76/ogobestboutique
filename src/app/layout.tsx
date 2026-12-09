@@ -82,6 +82,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${plusJakarta.variable} ${inter.variable}`}
     >
       <body className="min-h-screen bg-surface text-ink antialiased">
