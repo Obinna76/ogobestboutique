@@ -24,12 +24,14 @@ interface AccountState {
   countOverrides: Record<string, number>;
   authOpen: boolean;
   authView: AuthView;
+  /** Email typed into the newsletter band, pre-filled on the sign-up form. */
+  signupEmail: string;
   /** A like the visitor made while signed out. Applied as soon as they sign in. */
   pendingLikeId: string | null;
   welcomeOpen: boolean;
 
   init: () => () => void;
-  openAuth: (view?: AuthView) => void;
+  openAuth: (view?: AuthView, email?: string) => void;
   closeAuth: () => void;
   closeWelcome: () => void;
   /**
@@ -150,6 +152,7 @@ export const useAccountStore = create<AccountState>()((set, get) => {
     countOverrides: {},
     authOpen: false,
     authView: "login",
+    signupEmail: "",
     pendingLikeId: null,
     welcomeOpen: false,
 
@@ -183,7 +186,8 @@ export const useAccountStore = create<AccountState>()((set, get) => {
       };
     },
 
-    openAuth: (view = "login") => set({ authOpen: true, authView: view }),
+    openAuth: (view = "login", email = "") =>
+      set({ authOpen: true, authView: view, signupEmail: email }),
 
     closeAuth: () => set({ authOpen: false, pendingLikeId: null }),
 

@@ -55,7 +55,7 @@ export function HeroSection() {
         {/* Right Waist-Up Editorial Portrait seamlessly blended over the arch */}
         {/* Full-bleed on phones so the photo reaches both screen edges; the left fade is desktop only. */}
         <div className="relative z-10 -mx-4 h-[390px] w-[calc(100%+2rem)] sm:-mx-6 sm:h-[460px] sm:w-[calc(100%+3rem)] lg:absolute lg:inset-y-0 lg:right-0 lg:mx-0 lg:h-full lg:w-[56%]">
-          <div className="relative h-full w-full overflow-hidden lg:[mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.85)_14%,black_26%)] lg:[-webkit-mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.85)_14%,black_26%)]">
+          <div className="relative h-full w-full overflow-hidden lg:[mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.85)_14%,black_26%),linear-gradient(to_left,transparent_0%,rgba(0,0,0,0.85)_10%,black_22%)] lg:[mask-composite:intersect] lg:[-webkit-mask-image:linear-gradient(to_right,transparent_0%,rgba(0,0,0,0.85)_14%,black_26%),linear-gradient(to_left,transparent_0%,rgba(0,0,0,0.85)_10%,black_22%)] lg:[-webkit-mask-composite:source-in]">
             <Image
               src="/images/hero-editorial.jpg"
               alt="OgoBest Boutique modern editorial fashion lookbook"

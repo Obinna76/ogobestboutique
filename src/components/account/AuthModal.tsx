@@ -31,6 +31,7 @@ export function AuthModal() {
   const closeAuth = useAccountStore((s) => s.closeAuth);
   const openAuth = useAccountStore((s) => s.openAuth);
   const finishSignIn = useAccountStore((s) => s.finishSignIn);
+  const signupEmail = useAccountStore((s) => s.signupEmail);
 
   if (!open) return null;
 
@@ -65,6 +66,7 @@ export function AuthModal() {
         )}
         {view === "signup" && (
           <SignupView
+            initialEmail={signupEmail}
             onSuccess={(newUser) => finishSignIn(newUser, { welcome: true })}
             onLogin={() => openAuth("login")}
           />
@@ -233,15 +235,17 @@ function LoginView({
 }
 
 function SignupView({
+  initialEmail,
   onSuccess,
   onLogin,
 }: {
   onSuccess: (user: User) => Promise<void>;
   onLogin: () => void;
+  initialEmail: string;
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

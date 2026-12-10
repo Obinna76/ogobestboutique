@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { useAccountStore } from "@/lib/store/account-store";
 
+/** Subscribe opens the sign-up form with this email already filled in. */
 export function NewsletterForm() {
   const [email, setEmail] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const openAuth = useAccountStore((s) => s.openAuth);
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!email.trim()) return;
-    setSubmitted(true);
+    const trimmed = email.trim();
+    if (!trimmed) return;
+    openAuth("signup", trimmed);
     setEmail("");
   }
 
@@ -20,10 +23,7 @@ export function NewsletterForm() {
           type="email"
           required
           value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            if (submitted) setSubmitted(false);
-          }}
+          onChange={(e) => setEmail(e.target.value)}
           placeholder="Enter your email address"
           aria-label="Email address"
           className="h-11 flex-1 rounded-[4px] border border-[#DED9D0] bg-white px-4 text-sm text-ink placeholder:text-ink-muted focus:border-ink focus:outline-none"
@@ -35,11 +35,6 @@ export function NewsletterForm() {
           Subscribe
         </button>
       </form>
-      {submitted && (
-        <p className="mt-2 text-xs font-medium text-emerald-700">
-          Thank you for joining OgoBest Boutique updates.
-        </p>
-      )}
     </div>
   );
 }
