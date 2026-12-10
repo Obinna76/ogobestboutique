@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { fetchAdminSellers, setAdminSellerStatus } from "@/lib/sellers/client";
 import type { Seller, SellerStatus } from "@/types/store";
@@ -108,6 +109,12 @@ export function AdminSellersPanel() {
               </p>
 
               <div className="flex flex-wrap gap-2 pt-1">
+                <Link
+                  href={`/admin/sellers/${seller.id}`}
+                  className="rounded-full border border-[#111111] px-4 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#111111] hover:text-white"
+                >
+                  Open seller page
+                </Link>
                 {seller.status !== "approved" && (
                   <ActionButton
                     label="Approve"

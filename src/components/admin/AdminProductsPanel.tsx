@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Check, Eye, EyeOff, ImagePlus, Pencil, Plus, Search, X } from "lucide-react";
+import { BadgeCheck, Check, Eye, EyeOff, ImagePlus, Pencil, Plus, Search, X } from "lucide-react";
+import { fetchAdminSellers } from "@/lib/sellers/client";
 import { CATEGORIES } from "@/lib/constants/store";
 import { getProductTotalStock } from "@/lib/utils/catalog";
 import { MAX_PRODUCT_IMAGES, uploadProductImages, type UploadPurpose } from "@/lib/cloudinary/upload";
@@ -234,6 +235,15 @@ export function AdminProductsPanel({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [sellerNames, setSellerNames] = useState<Record<string, string>>({});
+
+  // Business names for the seller tick on each product (admin view only).
+  useEffect(() => {
+    if (sellerMode) return;
+    fetchAdminSellers()
+      .then((list) => setSellerNames(Object.fromEntries(list.map((s) => [s.id, s.businessName]))))
+      .catch(() => setSellerNames({}));
+  }, [sellerMode]);
 
   const isFormOpen = formState !== null;
   const isEditing = formState?.mode === "edit";
@@ -1096,6 +1106,19 @@ export function AdminProductsPanel({
                     <p className="text-sm font-bold text-[#111111]">
                       {product.name}
                     </p>
+                    {!sellerMode && (
+                      product.sellerId ? (
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600">
+                          <BadgeCheck className="h-3.5 w-3.5" />
+                          {sellerNames[product.sellerId] ?? "Seller"}
+                        </p>
+                      ) : (
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600">
+                          <BadgeCheck className="h-3.5 w-3.5" />
+                          OgoBest Admin
+                        </p>
+                      )
+                    )}
                     <p className="text-xs text-[#6E6A63]">
                       {formatNaira(product.priceKobo)} · {product.category} ·{" "}
                       <span className="font-semibold text-[#111111]">
