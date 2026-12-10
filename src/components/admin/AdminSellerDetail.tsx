@@ -28,6 +28,7 @@ export function AdminSellerDetail({ sellerId }: { sellerId: string }) {
   const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   useEffect(() => {
     fetchAdminSellers()
@@ -84,44 +85,72 @@ export function AdminSellerDetail({ sellerId }: { sellerId: string }) {
       {sellerLoaded && !seller && <p className="text-sm text-[#6E6A63]">Seller not found.</p>}
 
       {seller && (
-        <section className="space-y-5 rounded-2xl border border-[#ECE8E1] bg-surface p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <BadgeCheck className="h-5 w-5 text-amber-500" aria-label="Seller" />
-            <h1 className="font-sans text-xl font-extrabold text-[#111111]">{seller.businessName}</h1>
-            <span className="rounded-full border border-[#DED9D0] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#111111]">
-              {seller.status}
-            </span>
-          </div>
+        <section className="rounded-2xl border border-[#ECE8E1] bg-surface p-5">
+          <style>{`@keyframes seller-details-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}`}</style>
 
-          <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
-            <div className="relative h-40 overflow-hidden rounded-xl bg-[#EFEDE8]">
-              <Image src={seller.shopFrontImage.url} alt={seller.shopFrontImage.alt} fill sizes="192px" className="object-cover" />
+          <div className="flex items-center gap-4">
+            <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg bg-[#EFEDE8]">
+              <Image src={seller.shopFrontImage.url} alt={seller.shopFrontImage.alt} fill sizes="80px" className="object-cover" />
             </div>
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <Detail label="Address" value={seller.businessAddress} />
-              <Detail label="Email" value={seller.email} />
-              <Detail label="Bank" value={seller.bank.bankName} />
-              <Detail label="Account number" value={seller.bank.accountNumber} />
-              <Detail label="Account name" value={seller.bank.accountName} />
-              <Detail label="Commission" value={`${seller.commissionPercent}%`} />
-              <Detail label="Applied" value={new Date(seller.createdAt).toLocaleDateString("en-NG")} />
-            </dl>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <BadgeCheck className="h-4 w-4 shrink-0 text-amber-500" aria-label="Seller" />
+                <h1 className="truncate font-sans text-lg font-extrabold text-[#111111]">{seller.businessName}</h1>
+                <span className="rounded-full border border-[#DED9D0] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[#111111]">
+                  {seller.status}
+                </span>
+              </div>
+              <p className="truncate text-xs text-[#4D4942]">{seller.businessAddress}</p>
+              <p className="text-xs text-[#6E6A63]">
+                {products?.length ?? 0} {products?.length === 1 ? "product" : "products"}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDetailsOpen((open) => !open)}
+              aria-expanded={detailsOpen}
+              aria-controls="seller-details"
+              aria-label={detailsOpen ? "Hide seller details" : "Show seller details"}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DED9D0] text-xs text-[#111111] transition hover:border-[#111111]"
+            >
+              {detailsOpen ? "▲" : "▼"}
+            </button>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {seller.status !== "approved" && (
-              <ActionButton label="Approve" dark disabled={busyId === "seller"} onClick={() => changeStatus("approved")} />
-            )}
-            {seller.status !== "rejected" && seller.status !== "approved" && (
-              <ActionButton label="Reject" disabled={busyId === "seller"} onClick={() => changeStatus("rejected")} />
-            )}
-            {seller.status === "approved" && (
-              <ActionButton label="Suspend" disabled={busyId === "seller"} onClick={() => changeStatus("suspended")} />
-            )}
-            {(seller.status === "rejected" || seller.status === "suspended") && (
-              <ActionButton label="Reopen to pending" disabled={busyId === "seller"} onClick={() => changeStatus("pending")} />
-            )}
-          </div>
+          {detailsOpen && (
+            <div
+              id="seller-details"
+              className="mt-5 space-y-5 border-t border-[#ECE8E1] pt-5"
+              style={{ animation: "seller-details-in 200ms ease-out" }}
+            >
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <Detail label="Address" value={seller.businessAddress} />
+                <Detail label="Email" value={seller.email} />
+                <Detail label="Bank" value={seller.bank.bankName} />
+                <Detail label="Account number" value={seller.bank.accountNumber} />
+                <Detail label="Account name" value={seller.bank.accountName} />
+                <Detail label="Commission" value={`${seller.commissionPercent}%`} />
+                <Detail label="Applied" value={new Date(seller.createdAt).toLocaleDateString("en-NG")} />
+              </dl>
+
+              <div className="flex flex-wrap gap-2">
+                {seller.status !== "approved" && (
+                  <ActionButton label="Approve" dark disabled={busyId === "seller"} onClick={() => changeStatus("approved")} />
+                )}
+                {seller.status !== "rejected" && seller.status !== "approved" && (
+                  <ActionButton label="Reject" disabled={busyId === "seller"} onClick={() => changeStatus("rejected")} />
+                )}
+                {seller.status === "approved" && (
+                  <ActionButton label="Suspend" disabled={busyId === "seller"} onClick={() => changeStatus("suspended")} />
+                )}
+                {(seller.status === "rejected" || seller.status === "suspended") && (
+                  <ActionButton label="Reopen to pending" disabled={busyId === "seller"} onClick={() => changeStatus("pending")} />
+                )}
+              </div>
+            </div>
+          )}
         </section>
       )}
 

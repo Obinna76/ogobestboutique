@@ -413,7 +413,7 @@ export function AdminDashboardClient() {
             {activeTab === "sellers" && (
               <div className="space-y-6">
                 <AdminRefundsPanel orders={orders} />
-                <AdminSellersPanel />
+                <AdminSellersPanel products={products} />
               </div>
             )}
 
