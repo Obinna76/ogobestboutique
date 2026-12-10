@@ -98,6 +98,14 @@ export function Footer() {
                   Track Your Order →
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/sell"
+                  className="font-semibold text-ink hover:underline"
+                >
+                  Sell With Us →
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

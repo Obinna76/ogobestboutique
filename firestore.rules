@@ -40,6 +40,13 @@ service cloud.firestore {
       }
     }
 
+    // Seller applications and accounts. Written only by the server API (Admin
+    // SDK bypasses these rules). A seller may read their own record.
+    match /sellers/{sellerId} {
+      allow read: if request.auth != null && request.auth.uid == sellerId;
+      allow write: if false;
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

@@ -14,12 +14,14 @@ interface SignResponse {
   signature: string;
 }
 
-async function getSignature(): Promise<SignResponse> {
+export type UploadPurpose = "product" | "seller";
+
+async function getSignature(purpose: UploadPurpose): Promise<SignResponse> {
   const user = getClientAuth().currentUser;
-  if (!user) throw new Error("You must be signed in as an admin to upload images.");
+  if (!user) throw new Error("Please log in to upload images.");
   const token = await user.getIdToken();
 
-  const response = await fetch("/api/cloudinary/sign", {
+  const response = await fetch(`/api/cloudinary/sign?purpose=${purpose}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -36,6 +38,7 @@ async function getSignature(): Promise<SignResponse> {
 export async function uploadProductImages(
   files: File[],
   altText: string,
+  purpose: UploadPurpose = "product",
 ): Promise<ProductImage[]> {
   if (files.length === 0) return [];
   if (files.length > MAX_PRODUCT_IMAGES) {
@@ -46,7 +49,7 @@ export async function uploadProductImages(
     if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than 8 MB.`);
   }
 
-  const signed = await getSignature();
+  const signed = await getSignature(purpose);
   const endpoint = `https://api.cloudinary.com/v1_1/${signed.cloudName}/image/upload`;
 
   const uploaded: ProductImage[] = [];
@@ -77,4 +80,10 @@ export async function uploadProductImages(
     });
   }
   return uploaded;
+}
+
+/** Uploads one shop-front photo for a seller application. */
+export async function uploadShopFrontImage(file: File, businessName: string): Promise<ProductImage> {
+  const [image] = await uploadProductImages([file], `${businessName} shop front`, "seller");
+  return image;
 }

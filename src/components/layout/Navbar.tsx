@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { label: "Collections", href: "/#categories" },
   { label: "Track Order", href: "/track" },
   { label: "Visit Us", href: "/visit-us" },
+  { label: "Sell With Us", href: "/sell" },
 ];
 
 const emptySubscribe = () => () => {};

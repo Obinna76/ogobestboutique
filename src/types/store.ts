@@ -162,3 +162,28 @@ export interface StoreSettings {
   announcementBanner?: string;
   isStoreOpen: boolean;
 }
+
+export type SellerStatus = "pending" | "approved" | "rejected" | "suspended";
+
+export interface SellerBankAccount {
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+  /** Name Paystack returned for this account. Shown to the admin for checking. */
+  accountName: string;
+}
+
+export interface Seller {
+  /** Firebase Auth UID of the seller. Also the document ID. */
+  id: string;
+  email: string;
+  businessName: string;
+  businessAddress: string;
+  bank: SellerBankAccount;
+  shopFrontImage: ProductImage;
+  status: SellerStatus;
+  /** Commission the platform keeps from each sale, as a percentage. */
+  commissionPercent: number;
+  createdAt: string;
+  updatedAt: string;
+}

@@ -78,3 +78,28 @@ export function isValidWebhookSignature(rawBody: string, signature: string | nul
   const b = Buffer.from(signature);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+export interface PaystackBank {
+  name: string;
+  code: string;
+}
+
+/** Nigerian banks that Paystack can pay out to. */
+export async function listNigerianBanks(): Promise<PaystackBank[]> {
+  const banks = await paystackFetch<PaystackBank[]>("/bank?country=nigeria&perPage=100");
+  return banks.map((bank) => ({ name: bank.name, code: bank.code }));
+}
+
+export interface ResolvedBankAccount {
+  accountName: string;
+  accountNumber: string;
+}
+
+/** Asks Paystack whether an account exists and returns the holder's name. */
+export async function resolveBankAccount(accountNumber: string, bankCode: string): Promise<ResolvedBankAccount> {
+  const params = new URLSearchParams({ account_number: accountNumber, bank_code: bankCode });
+  const data = await paystackFetch<{ account_name: string; account_number: string }>(
+    `/bank/resolve?${params.toString()}`,
+  );
+  return { accountName: data.account_name, accountNumber: data.account_number };
+}

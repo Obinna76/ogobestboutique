@@ -1,0 +1,20 @@
+import { z } from "zod";
+
+/** Shape of the seller application form. Shared by the browser form and the API route. */
+export const sellerApplicationSchema = z.object({
+  businessName: z.string().trim().min(2, "Enter your business name.").max(120),
+  businessAddress: z.string().trim().min(5, "Enter your business address.").max(300),
+  bankCode: z.string().trim().min(1, "Choose your bank."),
+  bankName: z.string().trim().min(1).max(120),
+  accountNumber: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, "Account number must be exactly 10 digits."),
+  shopFrontImage: z.object({
+    publicId: z.string().min(1),
+    url: z.string().url(),
+    alt: z.string().min(1),
+  }),
+});
+
+export type SellerApplicationInput = z.infer<typeof sellerApplicationSchema>;

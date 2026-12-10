@@ -29,9 +29,10 @@ import { formatNaira } from "@/lib/utils/currency";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
+import { AdminSellersPanel } from "@/components/admin/AdminSellersPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
 
-type AdminTab = "overview" | "orders" | "products" | "customers" | "settings";
+type AdminTab = "overview" | "orders" | "products" | "sellers" | "customers" | "settings";
 
 const emptySubscribe = () => () => {};
 function useIsClient(): boolean {
@@ -143,6 +144,7 @@ export function AdminDashboardClient() {
       badge: pendingOrdersCount,
     },
     { id: "products", label: "Products & Stock", icon: Package },
+    { id: "sellers", label: "Sellers", icon: Store },
     { id: "customers", label: "Customers", icon: Users },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -399,6 +401,8 @@ export function AdminDashboardClient() {
                 onUpdateProduct={updateProduct}
               />
             )}
+
+            {activeTab === "sellers" && <AdminSellersPanel />}
 
             {activeTab === "customers" && (
               <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">

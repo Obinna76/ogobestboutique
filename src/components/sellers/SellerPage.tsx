@@ -1,0 +1,110 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { fetchMySeller } from "@/lib/sellers/client";
+import { useAccountStore } from "@/lib/store/account-store";
+import type { Seller } from "@/types/store";
+import { SellerApplyForm } from "@/components/sellers/SellerApplyForm";
+
+const cardClass = "mx-auto max-w-xl rounded-3xl border border-[#ECE8E1] bg-surface p-7 sm:p-9";
+
+export function SellerPage() {
+  const status = useAccountStore((s) => s.status);
+  const openAuth = useAccountStore((s) => s.openAuth);
+  const [seller, setSeller] = useState<Seller | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (status !== "signed_in") return;
+    let active = true;
+    fetchMySeller()
+      .then((s) => {
+        if (active) setSeller(s);
+      })
+      .catch((err: unknown) => {
+        if (active) setLoadError(err instanceof Error ? err.message : "Could not load your account.");
+      })
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [status]);
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10">
+      <div className={cardClass}>
+        <h1 className="font-sans text-2xl font-extrabold tracking-tight text-[#111111]">Sell on OgoBest</h1>
+
+        {status === "loading" && <p className="mt-4 text-sm text-[#6E6A63]">Loading…</p>}
+
+        {status === "signed_out" && (
+          <div className="mt-4 space-y-4">
+            <p className="text-sm text-[#4D4942]">
+              Log in or create an account first. Then tell us about your business to start selling.
+            </p>
+            <button
+              type="button"
+              onClick={() => openAuth("login")}
+              className="h-11 rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
+            >
+              Log in to apply
+            </button>
+          </div>
+        )}
+
+        {status === "signed_in" && !loaded && !loadError && (
+          <p className="mt-4 text-sm text-[#6E6A63]">Loading your application…</p>
+        )}
+
+        {status === "signed_in" && loadError && (
+          <p role="alert" className="mt-4 text-sm text-red-700">
+            {loadError}
+          </p>
+        )}
+
+        {status === "signed_in" && loaded && !seller && (
+          <div className="mt-5 space-y-5">
+            <p className="text-sm text-[#4D4942]">
+              Fill in your business details and bank account. Admin approves each seller before you can post products.
+            </p>
+            <SellerApplyForm onSubmitted={setSeller} />
+          </div>
+        )}
+
+        {status === "signed_in" && seller && <SellerStatusMessage seller={seller} />}
+      </div>
+    </main>
+  );
+}
+
+function SellerStatusMessage({ seller }: { seller: Seller }) {
+  if (seller.status === "pending") {
+    return (
+      <div className="mt-5 space-y-2 text-sm text-[#4D4942]">
+        <p className="font-semibold text-[#111111]">Application received</p>
+        <p>
+          {seller.businessName} is waiting for admin approval. We&apos;ll contact you once it&apos;s reviewed.
+        </p>
+      </div>
+    );
+  }
+  if (seller.status === "approved") {
+    return (
+      <div className="mt-5 space-y-2 text-sm text-[#4D4942]">
+        <p className="font-semibold text-emerald-700">You&apos;re approved to sell</p>
+        <p>Your seller dashboard for posting products and orders is coming next.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-5 space-y-2 text-sm text-[#4D4942]">
+      <p className="font-semibold text-red-700">
+        Your seller account is {seller.status === "rejected" ? "not approved" : "suspended"}.
+      </p>
+      <p>Contact the store on WhatsApp for more details.</p>
+    </div>
+  );
+}
