@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { verifyUserRequest } from "@/lib/firebase/require-user";
+import { authorizeApprovedSeller } from "@/lib/sellers/seller-auth";
 import { getIntegrationReadiness } from "@/lib/utils/env";
 
 export const dynamic = "force-dynamic";
 
 const PRODUCT_FOLDER = "ogobest/products";
 const SELLER_FOLDER = "ogobest/sellers";
+const SELLER_PRODUCT_FOLDER = "ogobest/sellers/products";
 
 /**
  * Issues a signed Cloudinary upload signature. Product photos need an admin
@@ -21,12 +23,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Cloudinary is not configured." }, { status: 503 });
   }
 
-  const purpose = new URL(request.url).searchParams.get("purpose") === "seller" ? "seller" : "product";
+  const requested = new URL(request.url).searchParams.get("purpose");
   let UPLOAD_FOLDER: string;
-  if (purpose === "seller") {
+  if (requested === "seller") {
     const check = await verifyUserRequest(request);
     if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
     UPLOAD_FOLDER = SELLER_FOLDER;
+  } else if (requested === "seller-product") {
+    const check = await authorizeApprovedSeller(request);
+    if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
+    UPLOAD_FOLDER = SELLER_PRODUCT_FOLDER;
   } else {
     const check = await verifyAdminRequest(request);
     if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });

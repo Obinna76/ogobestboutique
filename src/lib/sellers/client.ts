@@ -1,5 +1,6 @@
 import { getClientAuth } from "@/lib/firebase/client";
-import type { Seller, SellerStatus } from "@/types/store";
+import type { Product, Seller, SellerDeliveryStatus, SellerStatus } from "@/types/store";
+import type { SellerOrderView } from "@/lib/sellers/seller-orders";
 import type { SellerApplicationInput } from "@/lib/sellers/schema";
 
 export interface PaystackBankOption {
@@ -54,4 +55,58 @@ export async function setAdminSellerStatus(sellerId: string, status: SellerStatu
     body: JSON.stringify({ status }),
   });
   return data.seller;
+}
+
+export async function fetchSellerProducts(): Promise<Product[]> {
+  const data = await authedFetch<{ products: Product[] }>("/api/seller/products");
+  return data.products;
+}
+
+export async function createSellerProductRequest(product: Product): Promise<Product> {
+  const data = await authedFetch<{ product: Product }>("/api/seller/products", {
+    method: "POST",
+    body: JSON.stringify(product),
+  });
+  return data.product;
+}
+
+export async function updateSellerProductRequest(product: Product): Promise<Product> {
+  const data = await authedFetch<{ product: Product }>(
+    `/api/seller/products/${encodeURIComponent(product.id)}`,
+    { method: "PUT", body: JSON.stringify(product) },
+  );
+  return data.product;
+}
+
+export async function setSellerProductPublishedRequest(productId: string, isPublished: boolean): Promise<Product> {
+  const data = await authedFetch<{ product: Product }>(
+    `/api/seller/products/${encodeURIComponent(productId)}`,
+    { method: "PATCH", body: JSON.stringify({ isPublished }) },
+  );
+  return data.product;
+}
+
+export async function setSellerVariantStockRequest(productId: string, sku: string, stock: number): Promise<Product> {
+  const data = await authedFetch<{ product: Product }>(
+    `/api/seller/products/${encodeURIComponent(productId)}`,
+    { method: "PATCH", body: JSON.stringify({ variantStock: { sku, stock } }) },
+  );
+  return data.product;
+}
+
+export async function fetchSellerOrders(): Promise<SellerOrderView[]> {
+  const data = await authedFetch<{ orders: SellerOrderView[] }>("/api/seller/orders");
+  return data.orders;
+}
+
+export async function postSellerDelivery(
+  orderId: string,
+  status: SellerDeliveryStatus,
+  note: string,
+): Promise<SellerOrderView> {
+  const data = await authedFetch<{ order: SellerOrderView }>(
+    `/api/seller/orders/${encodeURIComponent(orderId)}`,
+    { method: "POST", body: JSON.stringify({ status, note: note.trim() || undefined }) },
+  );
+  return data.order;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchMySeller } from "@/lib/sellers/client";
 import { useAccountStore } from "@/lib/store/account-store";
@@ -95,7 +96,9 @@ function SellerStatusMessage({ seller }: { seller: Seller }) {
     return (
       <div className="mt-5 space-y-2 text-sm text-[#4D4942]">
         <p className="font-semibold text-emerald-700">You&apos;re approved to sell</p>
-        <p>Your seller dashboard for posting products and orders is coming next.</p>
+        <Link href="/seller" className="inline-flex h-11 items-center rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]">
+          Open seller dashboard
+        </Link>
       </div>
     );
   }

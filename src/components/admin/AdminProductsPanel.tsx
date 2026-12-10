@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Check, Eye, EyeOff, ImagePlus, Pencil, Plus, Search, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants/store";
 import { getProductTotalStock } from "@/lib/utils/catalog";
-import { MAX_PRODUCT_IMAGES, uploadProductImages } from "@/lib/cloudinary/upload";
+import { MAX_PRODUCT_IMAGES, uploadProductImages, type UploadPurpose } from "@/lib/cloudinary/upload";
 import { formatNaira, nairaToKobo } from "@/lib/utils/currency";
 import type {
   CategorySlug,
@@ -16,11 +16,23 @@ import type {
 
 interface AdminProductsPanelProps {
   products: Product[];
-  onUpdateVariantStock: (productId: string, sku: string, stock: number) => void;
-  onTogglePublished: (productId: string) => void;
-  onAddProduct: (product: Product) => void;
-  onUpdateProduct: (product: Product) => void;
+  onUpdateVariantStock: (productId: string, sku: string, stock: number) => void | Promise<void>;
+  onTogglePublished: (productId: string) => void | Promise<void>;
+  onAddProduct: (product: Product) => void | Promise<void>;
+  onUpdateProduct: (product: Product) => void | Promise<void>;
+  /** Seller dashboard: hides store-only fields and limits publishing to approved products. */
+  sellerMode?: boolean;
+  /** Which upload rules the product photos follow. Defaults to the store's own uploads. */
+  imagePurpose?: UploadPurpose;
+  /** Admin only: approve or reject a seller's product. */
+  onReviewProduct?: (productId: string, decision: "approved" | "rejected") => void | Promise<void>;
 }
+
+const REVIEW_LABEL: Record<NonNullable<Product["reviewStatus"]>, string> = {
+  pending: "Awaiting review",
+  approved: "Approved",
+  rejected: "Rejected",
+};
 
 interface ProductDraft {
   name: string;
@@ -195,6 +207,9 @@ export function AdminProductsPanel({
   onTogglePublished,
   onAddProduct,
   onUpdateProduct,
+  sellerMode = false,
+  imagePurpose = "product",
+  onReviewProduct,
 }: AdminProductsPanelProps) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<CategorySlug | "all">(
@@ -440,7 +455,7 @@ export function AdminProductsPanel({
     setIsSaving(true);
     let uploaded: ProductImage[] = [];
     try {
-      uploaded = await uploadProductImages(newFiles, name);
+      uploaded = await uploadProductImages(newFiles, name, imagePurpose);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "Image upload failed.");
       setIsSaving(false);
@@ -491,11 +506,17 @@ export function AdminProductsPanel({
         : {}),
     };
 
-    if (original) {
-      onUpdateProduct(product);
-    } else {
-      onAddProduct(product);
-      setExpandedProductId(product.id);
+    try {
+      if (original) {
+        await onUpdateProduct(product);
+      } else {
+        await onAddProduct(product);
+        setExpandedProductId(product.id);
+      }
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not save the product.");
+      setIsSaving(false);
+      return;
     }
     setIsSaving(false);
     closeForm();
@@ -620,6 +641,7 @@ export function AdminProductsPanel({
               />
             </div>
 
+            {!sellerMode && (
             <div>
               <label className={labelClass}>Starting Likes</label>
               <input
@@ -631,6 +653,7 @@ export function AdminProductsPanel({
                 className={inputClass}
               />
             </div>
+            )}
 
             <div>
               <label className={labelClass}>Compare-at Price (optional)</label>
@@ -666,6 +689,7 @@ export function AdminProductsPanel({
               />
             </div>
 
+            {!sellerMode && (
             <div className="flex flex-wrap items-center gap-5 sm:col-span-3">
               {(
                 [
@@ -688,6 +712,7 @@ export function AdminProductsPanel({
                 </label>
               ))}
             </div>
+            )}
           </div>
 
           {/* Images */}
@@ -1077,10 +1102,24 @@ export function AdminProductsPanel({
                         {totalStock} total units
                       </span>
                     </p>
+                    {product.reviewStatus && (
+                      <span
+                        className={`mt-1 inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          product.reviewStatus === "approved"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : product.reviewStatus === "rejected"
+                              ? "border-red-200 bg-red-50 text-red-700"
+                              : "border-amber-200 bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        {REVIEW_LABEL[product.reviewStatus]}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {(!sellerMode || product.reviewStatus === "approved") && (
                   <button
                     type="button"
                     onClick={() => onTogglePublished(product.id)}
@@ -1102,6 +1141,28 @@ export function AdminProductsPanel({
                       </>
                     )}
                   </button>
+                  )}
+
+                  {onReviewProduct && product.reviewStatus === "pending" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onReviewProduct(product.id, "approved")}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#111111] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onReviewProduct(product.id, "rejected")}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-red-200 px-4 py-1.5 text-xs font-semibold text-red-700 hover:border-red-400"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Reject
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"

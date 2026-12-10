@@ -14,7 +14,7 @@ interface SignResponse {
   signature: string;
 }
 
-export type UploadPurpose = "product" | "seller";
+export type UploadPurpose = "product" | "seller" | "seller-product";
 
 async function getSignature(purpose: UploadPurpose): Promise<SignResponse> {
   const user = getClientAuth().currentUser;

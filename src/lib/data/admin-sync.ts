@@ -158,3 +158,15 @@ export async function sendOrderUpdate(orderId: string, update: unknown): Promise
   }
   return data.order;
 }
+
+/** Admin decision on a seller's product. Approving also makes it visible in the shop. */
+export async function saveProductReview(
+  productId: string,
+  decision: "approved" | "rejected",
+): Promise<void> {
+  await updateDoc(doc(getClientDb(), "products", productId), {
+    reviewStatus: decision,
+    isPublished: decision === "approved",
+    updatedAt: new Date().toISOString(),
+  });
+}

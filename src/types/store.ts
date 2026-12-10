@@ -49,7 +49,13 @@ export interface Product {
   likeCount?: number;
   /** Starting likes added by the admin. Shown on top of real likes. */
   likeBoost?: number;
+  /** Set when a seller posted the product. Admin products have no seller. */
+  sellerId?: string;
+  /** Seller products stay hidden until an admin approves them. */
+  reviewStatus?: ProductReviewStatus;
 }
+
+export type ProductReviewStatus = "pending" | "approved" | "rejected";
 
 export interface CartItem {
   productId: string;
@@ -113,6 +119,8 @@ export interface OrderCustomer {
 }
 
 export interface OrderItem {
+  /** Seller who owns this item. Absent for items sold by the store itself. */
+  sellerId?: string;
   productId: string;
   slug: string;
   name: string;
@@ -143,7 +151,30 @@ export interface Order {
   carrierInfo?: CarrierInfo;
   estimatedDelivery?: string;
   trackingHistory: TrackingEvent[];
+  /** Every seller with an item in this order. Used to find a seller's orders. */
+  sellerIds?: string[];
+  /** Each seller's own delivery progress, keyed by seller ID. */
+  sellerDeliveries?: Record<string, SellerDelivery>;
   createdAt: string;
+  updatedAt: string;
+}
+
+export type SellerDeliveryStatus =
+  | "awaiting_packing"
+  | "packed"
+  | "dispatched"
+  | "out_for_delivery"
+  | "delivered";
+
+export interface SellerDeliveryEvent {
+  status: SellerDeliveryStatus;
+  note?: string;
+  timestamp: string;
+}
+
+export interface SellerDelivery {
+  status: SellerDeliveryStatus;
+  history: SellerDeliveryEvent[];
   updatedAt: string;
 }
 

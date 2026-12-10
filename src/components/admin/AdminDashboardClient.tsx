@@ -29,6 +29,7 @@ import { formatNaira } from "@/lib/utils/currency";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
+import { saveProductReview } from "@/lib/data/admin-sync";
 import { AdminSellersPanel } from "@/components/admin/AdminSellersPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
 
@@ -143,7 +144,12 @@ export function AdminDashboardClient() {
       icon: ShoppingCart,
       badge: pendingOrdersCount,
     },
-    { id: "products", label: "Products & Stock", icon: Package },
+    {
+      id: "products",
+      label: "Products & Stock",
+      icon: Package,
+      badge: products.filter((p) => p.reviewStatus === "pending").length,
+    },
     { id: "sellers", label: "Sellers", icon: Store },
     { id: "customers", label: "Customers", icon: Users },
     { id: "settings", label: "Settings", icon: Settings },
@@ -395,6 +401,7 @@ export function AdminDashboardClient() {
             {activeTab === "products" && (
               <AdminProductsPanel
                 products={products}
+                onReviewProduct={saveProductReview}
                 onUpdateVariantStock={updateVariantStock}
                 onTogglePublished={toggleProductPublished}
                 onAddProduct={addProduct}

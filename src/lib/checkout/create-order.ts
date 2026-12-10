@@ -125,6 +125,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
           subtotalKobo += unitPriceKobo * line.quantity;
           const imageIndex = variant.imageIndex ?? 0;
           orderItems.push({
+            ...(product.sellerId ? { sellerId: product.sellerId } : {}),
             productId: product.id,
             slug: product.slug,
             name: product.name,
@@ -151,6 +152,9 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
           ? "OgoBest Boutique, Ogbete Main Market, Holy Ghost Park, Enugu"
           : "Order received at OgoBest Boutique, Enugu";
         const zoneInfo = DELIVERY_ZONES.find((z) => z.id === form.deliveryZone);
+        const sellerIds = [
+          ...new Set(orderItems.map((item) => item.sellerId).filter((id): id is string => Boolean(id))),
+        ];
 
         const order: Order = withoutUndefined({
           id: orderId,
@@ -172,6 +176,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
           paymentMethod: form.paymentMethod,
           paymentStatus,
           trackingStatus: "order_placed",
+          sellerIds: sellerIds.length > 0 ? sellerIds : undefined,
           currentLocation: initialLocation,
           estimatedDelivery: isPickup
             ? "Ready during store hours (Mon–Sat, 8:00 AM–4:00 PM)"

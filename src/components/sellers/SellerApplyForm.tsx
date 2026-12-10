@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { uploadShopFrontImage } from "@/lib/cloudinary/upload";
 import {
   fetchBankOptions,
@@ -26,16 +26,12 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const previewUrl = useMemo(() => (shopFile ? URL.createObjectURL(shopFile) : null), [shopFile]);
   useEffect(() => {
-    if (!shopFile) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(shopFile);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [shopFile]);
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   useEffect(() => {
     fetchBankOptions()
