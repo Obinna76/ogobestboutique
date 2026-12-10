@@ -107,7 +107,13 @@ export async function advanceSellerDelivery(
       ],
       updatedAt: now,
     };
-    tx.update(ref, { [`sellerDeliveries.${sellerId}`]: delivery });
-    return toView({ ...order, sellerDeliveries: { ...order.sellerDeliveries, [sellerId]: delivery } }, sellerId);
+    const deliveries = { ...order.sellerDeliveries, [sellerId]: delivery };
+    const allDelivered = order.sellerIds.every((id) => deliveries[id]?.status === "delivered");
+    tx.update(ref, {
+      [`sellerDeliveries.${sellerId}`]: delivery,
+      // Starts the 3-day window for the customer to confirm, after which the order closes automatically.
+      ...(allDelivered && !order.deliveredAt ? { deliveredAt: now } : {}),
+    });
+    return toView({ ...order, sellerDeliveries: deliveries }, sellerId);
   });
 }

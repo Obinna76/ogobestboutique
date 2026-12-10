@@ -39,3 +39,17 @@ export function getTrackingSession(): TrackingSession | null {
     return null;
   }
 }
+
+/** Customer confirms receipt. Returns the completion time. */
+export async function confirmOrderReceived(orderCode: string, phone: string): Promise<string> {
+  const response = await fetch("/api/orders/received", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderCode, phone }),
+  });
+  const data = (await response.json().catch(() => ({}))) as { completedAt?: string; error?: string };
+  if (!response.ok || !data.completedAt) {
+    throw new Error(data.error ?? "Could not confirm receipt. Try again.");
+  }
+  return data.completedAt;
+}

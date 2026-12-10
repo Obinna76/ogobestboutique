@@ -155,6 +155,15 @@ export interface Order {
   sellerIds?: string[];
   /** Each seller's own delivery progress, keyed by seller ID. */
   sellerDeliveries?: Record<string, SellerDelivery>;
+  /** Seller business names, keyed by seller ID. Added only when a customer looks up an order; never stored. */
+  sellerNames?: Record<string, string>;
+  /** When every seller in the order has marked their part delivered. Starts the 3-day window. */
+  deliveredAt?: string;
+  /** When the order was closed for payouts, and how. */
+  completedAt?: string;
+  completedBy?: "customer" | "auto";
+  /** What each seller is owed for this order. Set when the order completes. */
+  sellerSettlements?: Record<string, SellerSettlement>;
   createdAt: string;
   updatedAt: string;
 }
@@ -170,6 +179,18 @@ export interface SellerDeliveryEvent {
   status: SellerDeliveryStatus;
   note?: string;
   timestamp: string;
+}
+
+export interface SellerSettlement {
+  /** Sum of this seller's items, in kobo. */
+  grossKobo: number;
+  commissionPercent: number;
+  commissionKobo: number;
+  /** What the seller is paid: gross minus commission. */
+  netKobo: number;
+  /** Set to "ready_for_payout" when completed. The admin marks it "paid" in step 6. */
+  status: "ready_for_payout" | "paid";
+  readyAt: string;
 }
 
 export interface SellerDelivery {

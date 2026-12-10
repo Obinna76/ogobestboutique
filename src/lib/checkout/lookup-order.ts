@@ -26,5 +26,15 @@ export async function findOrderByCodeAndPhone(
   if (!snap.exists) return null;
 
   const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
-  return normalizePhone(order.customer.phone) === cleanPhone ? order : null;
+  if (normalizePhone(order.customer.phone) !== cleanPhone) return null;
+
+  // Show each seller's business name on the tracking page. Only names are added,
+  // not bank or other private seller details.
+  if (order.sellerIds && order.sellerIds.length > 0) {
+    const sellerSnaps = await Promise.all(order.sellerIds.map((id) => db.collection("sellers").doc(id).get()));
+    order.sellerNames = Object.fromEntries(
+      sellerSnaps.map((s) => [s.id, (s.data()?.businessName as string | undefined) ?? "Seller"]),
+    );
+  }
+  return order;
 }

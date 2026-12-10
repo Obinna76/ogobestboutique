@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
+import { confirmOrderReceived } from "@/lib/tracking/order-lookup";
 import {
   ArrowRight,
   CheckCircle2,
@@ -15,6 +17,7 @@ import {
   Truck,
 } from "lucide-react";
 import { STORE_INFO, TRACKING_STAGE_LABELS } from "@/lib/constants/store";
+import { SELLER_DELIVERY_LABELS } from "@/lib/sellers/delivery-steps";
 import {
   formatTrackingDate,
   getActiveStepIndex,
@@ -29,6 +32,16 @@ import type { Order, PaymentStatus } from "@/types/store";
 
 interface OrderTrackingViewProps {
   order: Order;
+}
+
+/** Customer can confirm once every seller has delivered and payment is in. */
+function canConfirmReceipt(order: Order): boolean {
+  return (
+    !order.completedAt &&
+    order.paymentStatus === "paid" &&
+    !!order.sellerIds?.length &&
+    order.sellerIds.every((id) => order.sellerDeliveries?.[id]?.status === "delivered")
+  );
 }
 
 const PAYMENT_STATUS_BADGES: Record<
@@ -62,6 +75,23 @@ const PAYMENT_STATUS_BADGES: Record<
 };
 
 export function OrderTrackingView({ order }: OrderTrackingViewProps) {
+  const [completedAt, setCompletedAt] = useState(order.completedAt);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const showConfirm = !completedAt && canConfirmReceipt(order);
+
+  async function handleConfirmReceived() {
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      setCompletedAt(await confirmOrderReceived(order.orderCode, order.customer.phone));
+    } catch (err) {
+      setConfirmError(err instanceof Error ? err.message : "Could not confirm receipt.");
+    } finally {
+      setConfirming(false);
+    }
+  }
+
   const steps = getTrackingStepsForOrder(order.fulfillmentType);
   const activeStepIndex = getActiveStepIndex(
     order.fulfillmentType,
@@ -407,6 +437,52 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
           <h2 className="font-sans text-base font-bold text-[#111111]">
             Items in This Order
           </h2>
+
+          {showConfirm && (
+            <div className="mt-4 space-y-2 rounded-xl bg-white p-4 text-xs text-[#4D4942]">
+              <p className="font-semibold text-[#111111]">Did you receive everything?</p>
+              <p>
+                Tap below to confirm. If you don&apos;t, we&apos;ll close this order automatically 3 days after delivery.
+              </p>
+              {confirmError && (
+                <p role="alert" className="text-red-700">
+                  {confirmError}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleConfirmReceived}
+                disabled={confirming}
+                className="h-10 rounded-full bg-[#111111] px-5 text-xs font-semibold text-white hover:bg-[#2A2A2A] disabled:opacity-60"
+              >
+                {confirming ? "Confirming…" : "I received my order"}
+              </button>
+            </div>
+          )}
+          {completedAt && (
+            <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-xs font-semibold text-emerald-700">
+              Order completed. Thank you for shopping with OgoBest.
+            </p>
+          )}
+
+          {order.sellerIds && order.sellerIds.length > 0 && (
+            <div className="mt-4 space-y-2.5">
+              <p className="text-xs font-semibold text-[#111111]">Delivery by seller</p>
+              {order.sellerIds.map((sellerId) => {
+                const delivery = order.sellerDeliveries?.[sellerId];
+                const latestNote = delivery?.history.at(-1)?.note;
+                return (
+                  <div key={sellerId} className="rounded-xl bg-white p-3.5 text-xs">
+                    <p className="font-semibold text-[#111111]">{order.sellerNames?.[sellerId] ?? "Seller"}</p>
+                    <p className="mt-0.5 text-[#4D4942]">
+                      {SELLER_DELIVERY_LABELS[delivery?.status ?? "awaiting_packing"]}
+                    </p>
+                    {latestNote && <p className="mt-0.5 text-[#6E6A63]">{latestNote}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <ul className="mt-4 divide-y divide-[#E4DFD6]">
             {order.items.map((item) => (
