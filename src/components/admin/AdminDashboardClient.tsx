@@ -31,6 +31,7 @@ import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
 import { saveProductReview } from "@/lib/data/admin-sync";
 import { AdminSellersPanel } from "@/components/admin/AdminSellersPanel";
+import { AdminRefundsPanel } from "@/components/admin/AdminRefundsPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
 
 type AdminTab = "overview" | "orders" | "products" | "sellers" | "customers" | "settings";
@@ -409,7 +410,12 @@ export function AdminDashboardClient() {
               />
             )}
 
-            {activeTab === "sellers" && <AdminSellersPanel />}
+            {activeTab === "sellers" && (
+              <div className="space-y-6">
+                <AdminRefundsPanel orders={orders} />
+                <AdminSellersPanel />
+              </div>
+            )}
 
             {activeTab === "customers" && (
               <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">

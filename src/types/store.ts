@@ -159,6 +159,10 @@ export interface Order {
   sellerNames?: Record<string, string>;
   /** When every seller in the order has marked their part delivered. Starts the 3-day window. */
   deliveredAt?: string;
+  /** When payment was confirmed. Starts the 48-hour delivery deadline. */
+  paidAt?: string;
+  /** Refunds owed to the customer for cancelled seller items. */
+  refunds?: OrderRefund[];
   /** When the order was closed for payouts, and how. */
   completedAt?: string;
   completedBy?: "customer" | "auto";
@@ -173,7 +177,9 @@ export type SellerDeliveryStatus =
   | "packed"
   | "dispatched"
   | "out_for_delivery"
-  | "delivered";
+  | "delivered"
+  /** The seller missed the 48-hour deadline. Their items were cancelled. */
+  | "cancelled";
 
 export interface SellerDeliveryEvent {
   status: SellerDeliveryStatus;
@@ -191,6 +197,31 @@ export interface SellerSettlement {
   /** Set to "ready_for_payout" when completed. The admin marks it "paid" in step 6. */
   status: "ready_for_payout" | "paid";
   readyAt: string;
+}
+
+export type OrderRefundStatus =
+  | "awaiting_bank_details"
+  | "pending_admin_approval"
+  | "approved"
+  | "refunded"
+  | "rejected";
+
+export interface OrderRefund {
+  id: string;
+  sellerId: string;
+  /** Value of the cancelled items, in kobo. */
+  amountKobo: number;
+  status: OrderRefundStatus;
+  /** Account the customer gave for the refund. Verified with Paystack. */
+  customerBank?: {
+    bankCode: string;
+    bankName: string;
+    accountNumber: string;
+    accountName: string;
+  };
+  reason: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SellerDelivery {

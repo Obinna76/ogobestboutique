@@ -110,3 +110,14 @@ export async function postSellerDelivery(
   );
   return data.order;
 }
+
+export async function setAdminRefundAction(
+  orderId: string,
+  refundId: string,
+  action: "approve" | "reject" | "mark_refunded",
+): Promise<void> {
+  await authedFetch(
+    `/api/admin/orders/${encodeURIComponent(orderId)}/refunds/${encodeURIComponent(refundId)}`,
+    { method: "PATCH", body: JSON.stringify({ action }) },
+  );
+}

@@ -39,6 +39,7 @@ export async function markOrderPaid(orderId: string, reference: string): Promise
     const next: Order = {
       ...order,
       paymentStatus: "paid",
+      paidAt: now,
       paystackReference: reference,
       trackingStatus: "payment_confirmed",
       trackingHistory: [event, ...order.trackingHistory],

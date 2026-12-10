@@ -1,5 +1,6 @@
 import "server-only";
 import { SELLER_DELIVERY_STEPS } from "@/lib/sellers/delivery-steps";
+import { deliveryDeadlineFor } from "@/lib/sellers/delivery-deadline";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
   Order,
@@ -37,6 +38,8 @@ export interface SellerOrderView {
   items: OrderItem[];
   itemsSubtotalKobo: number;
   delivery: SellerDelivery;
+  /** When this seller must deliver by. Set once the order is paid. */
+  deliveryDeadline?: string;
 }
 
 function requireDb() {
@@ -63,6 +66,7 @@ function toView(order: Order, sellerId: string): SellerOrderView {
     items,
     itemsSubtotalKobo: items.reduce((sum, item) => sum + item.unitPriceKobo * item.quantity, 0),
     delivery,
+    deliveryDeadline: order.paidAt ? deliveryDeadlineFor(order.paidAt) : undefined,
   };
 }
 
@@ -92,6 +96,7 @@ export async function advanceSellerDelivery(
     if (!order.sellerIds?.includes(sellerId)) throw new SellerOrderError("Order not found.", 404);
 
     const current = order.sellerDeliveries?.[sellerId]?.status ?? "awaiting_packing";
+    if (current === "cancelled") throw new SellerOrderError("These items were cancelled for missing the deadline.", 409);
     if (SELLER_DELIVERY_STEPS.indexOf(current) >= nextIndex) {
       throw new SellerOrderError("This step has already been passed.", 409);
     }
@@ -108,7 +113,10 @@ export async function advanceSellerDelivery(
       updatedAt: now,
     };
     const deliveries = { ...order.sellerDeliveries, [sellerId]: delivery };
-    const allDelivered = order.sellerIds.every((id) => deliveries[id]?.status === "delivered");
+    const allDelivered = order.sellerIds.every((id) => {
+      const status = deliveries[id]?.status;
+      return status === "delivered" || status === "cancelled";
+    });
     tx.update(ref, {
       [`sellerDeliveries.${sellerId}`]: delivery,
       // Starts the 3-day window for the customer to confirm, after which the order closes automatically.

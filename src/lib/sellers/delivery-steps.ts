@@ -15,4 +15,5 @@ export const SELLER_DELIVERY_LABELS: Record<SellerDeliveryStatus, string> = {
   dispatched: "Dispatched",
   out_for_delivery: "Out for delivery",
   delivered: "Delivered",
+  cancelled: "Cancelled (late)",
 };

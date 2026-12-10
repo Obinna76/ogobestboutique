@@ -1,7 +1,12 @@
 import "server-only";
 import { findOrderByCodeAndPhone } from "@/lib/checkout/lookup-order";
 import { getAdminDb } from "@/lib/firebase/admin";
-import type { Order, SellerSettlement } from "@/types/store";
+import type { Order, SellerDeliveryStatus, SellerSettlement } from "@/types/store";
+
+/** A seller's part is finished once it is delivered or cancelled for missing the deadline. */
+export function isResolved(status: SellerDeliveryStatus | undefined): boolean {
+  return status === "delivered" || status === "cancelled";
+}
 
 /** Days after every seller has delivered before the order closes without the customer's confirmation. */
 export const AUTO_COMPLETE_DAYS = 3;
@@ -41,7 +46,7 @@ async function completeOrder(orderId: string, by: "customer" | "auto", dueBefore
     if (order.paymentStatus !== "paid") {
       throw new OrderCompletionError("Payment must be confirmed before the order can be completed.", 409);
     }
-    const allDelivered = order.sellerIds.every((id) => order.sellerDeliveries?.[id]?.status === "delivered");
+    const allDelivered = order.sellerIds.every((id) => isResolved(order.sellerDeliveries?.[id]?.status));
     if (!allDelivered || !order.deliveredAt) {
       throw new OrderCompletionError("Every seller must mark their part delivered first.", 409);
     }
@@ -64,7 +69,9 @@ async function completeOrder(orderId: string, by: "customer" | "auto", dueBefore
 
     const settlements: Record<string, SellerSettlement> = {};
     for (const sellerId of order.sellerIds) {
-      const grossKobo = grossBySeller.get(sellerId) ?? 0;
+      // Cancelled sellers are not paid, even though their items were in the order.
+      const cancelled = order.sellerDeliveries?.[sellerId]?.status === "cancelled";
+      const grossKobo = cancelled ? 0 : (grossBySeller.get(sellerId) ?? 0);
       const commissionPercent = commissionBySeller.get(sellerId) ?? 0;
       const commissionKobo = Math.round((grossKobo * commissionPercent) / 100);
       settlements[sellerId] = {

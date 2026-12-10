@@ -1,6 +1,6 @@
 "use client";
 
-import type { Order } from "@/types/store";
+import type { Order, OrderRefund } from "@/types/store";
 
 const SESSION_KEY = "ogobest-tracking-session";
 
@@ -52,4 +52,35 @@ export async function confirmOrderReceived(orderCode: string, phone: string): Pr
     throw new Error(data.error ?? "Could not confirm receipt. Try again.");
   }
   return data.completedAt;
+}
+
+export interface PublicBank {
+  name: string;
+  code: string;
+}
+
+export async function fetchPublicBanks(): Promise<PublicBank[]> {
+  const response = await fetch("/api/banks");
+  const data = (await response.json().catch(() => ({}))) as { banks?: PublicBank[]; error?: string };
+  if (!response.ok || !data.banks) throw new Error(data.error ?? "Could not load banks.");
+  return data.banks;
+}
+
+/** Customer sends the bank account for a refund. Returns the updated refund. */
+export async function submitRefundDetails(input: {
+  orderCode: string;
+  phone: string;
+  refundId: string;
+  bankCode: string;
+  bankName: string;
+  accountNumber: string;
+}): Promise<OrderRefund> {
+  const response = await fetch("/api/orders/refund-details", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = (await response.json().catch(() => ({}))) as { refund?: OrderRefund; error?: string };
+  if (!response.ok || !data.refund) throw new Error(data.error ?? "Could not send your bank details.");
+  return data.refund;
 }

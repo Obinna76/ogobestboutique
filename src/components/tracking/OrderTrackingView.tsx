@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { confirmOrderReceived } from "@/lib/tracking/order-lookup";
+import { RefundSection } from "@/components/tracking/RefundSection";
 import {
   ArrowRight,
   CheckCircle2,
@@ -40,7 +41,10 @@ function canConfirmReceipt(order: Order): boolean {
     !order.completedAt &&
     order.paymentStatus === "paid" &&
     !!order.sellerIds?.length &&
-    order.sellerIds.every((id) => order.sellerDeliveries?.[id]?.status === "delivered")
+    order.sellerIds.every((id) => {
+      const status = order.sellerDeliveries?.[id]?.status;
+      return status === "delivered" || status === "cancelled";
+    })
   );
 }
 
@@ -463,6 +467,10 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
             <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-xs font-semibold text-emerald-700">
               Order completed. Thank you for shopping with OgoBest.
             </p>
+          )}
+
+          {order.refunds && order.refunds.length > 0 && (
+            <RefundSection orderCode={order.orderCode} phone={order.customer.phone} refunds={order.refunds} />
           )}
 
           {order.sellerIds && order.sellerIds.length > 0 && (

@@ -39,7 +39,12 @@ export async function updateOrder(orderId: string, update: OrderUpdate): Promise
     let next: Order;
 
     if (update.type === "payment") {
-      next = { ...order, paymentStatus: update.paymentStatus, updatedAt: now };
+      next = {
+        ...order,
+        paymentStatus: update.paymentStatus,
+        paidAt: update.paymentStatus === "paid" && !order.paidAt ? now : order.paidAt,
+        updatedAt: now,
+      };
     } else {
       const event: TrackingEvent = {
         status: update.status,

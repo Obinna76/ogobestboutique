@@ -255,6 +255,12 @@ function SellerOrderCard({
         </span>
       </div>
 
+      {order.deliveryDeadline && next && (
+        <p className="mt-3 text-xs font-semibold text-[#111111]">
+          Deliver by {new Date(order.deliveryDeadline).toLocaleString("en-NG")}. Items not delivered in time are cancelled and refunded.
+        </p>
+      )}
+
       <div className="mt-4 grid gap-4 text-xs text-[#4D4942] sm:grid-cols-2">
         <div>
           <p className="font-semibold text-[#111111]">Customer</p>
@@ -308,6 +314,10 @@ function SellerOrderCard({
             Mark as {SELLER_DELIVERY_LABELS[next]}
           </button>
         </div>
+      ) : current === "cancelled" ? (
+        <p className="mt-4 text-xs font-semibold text-red-700">
+          Cancelled: the 48-hour delivery deadline passed. The customer is being refunded.
+        </p>
       ) : (
         <p className="mt-4 text-xs font-semibold text-emerald-700">Delivered</p>
       )}
