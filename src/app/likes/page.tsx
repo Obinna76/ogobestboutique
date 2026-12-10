@@ -12,6 +12,7 @@ import type { Product } from "@/types/store";
 export default function LikesPage() {
   const status = useAccountStore((s) => s.status);
   const user = useAccountStore((s) => s.user);
+  const profile = useAccountStore((s) => s.profile);
   const likedIds = useAccountStore((s) => s.likedIds);
   const openAuth = useAccountStore((s) => s.openAuth);
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -90,6 +91,21 @@ export default function LikesPage() {
           Log out
         </button>
       </div>
+
+      <dl className="mt-6 grid gap-4 rounded-2xl border border-[#ECE8E1] bg-surface p-5 text-sm sm:grid-cols-3">
+        <div>
+          <dt className="text-xs font-semibold text-[#6E6A63]">Name</dt>
+          <dd className="text-[#111111]">{profile?.name || user?.displayName || "Not set"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold text-[#6E6A63]">Email</dt>
+          <dd className="break-all text-[#111111]">{profile?.email || user?.email || "Not set"}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-semibold text-[#6E6A63]">Phone</dt>
+          <dd className="text-[#111111]">{profile?.phone || "Not set"}</dd>
+        </div>
+      </dl>
 
       {error && (
         <p role="alert" className="mt-6 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
