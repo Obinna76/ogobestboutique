@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchMySeller } from "@/lib/sellers/client";
@@ -75,7 +76,12 @@ export function SellerPage() {
           </div>
         )}
 
-        {status === "signed_in" && seller && <SellerStatusMessage seller={seller} />}
+        {status === "signed_in" && seller && (
+          <>
+            <SellerStatusMessage seller={seller} />
+            <SubmittedDetails seller={seller} />
+          </>
+        )}
       </div>
     </main>
   );
@@ -108,6 +114,40 @@ function SellerStatusMessage({ seller }: { seller: Seller }) {
         Your seller account is {seller.status === "rejected" ? "not approved" : "suspended"}.
       </p>
       <p>Contact the store on WhatsApp for more details.</p>
+    </div>
+  );
+}
+
+/** The details the seller submitted, shown read-only whatever their approval status. */
+function SubmittedDetails({ seller }: { seller: Seller }) {
+  const rows: Array<[string, string]> = [
+    ["Business name", seller.businessName],
+    ["Business address", seller.businessAddress],
+    ["Bank", seller.bank.bankName],
+    ["Account number", seller.bank.accountNumber],
+    ["Account name", seller.bank.accountName],
+    ["Applied on", new Date(seller.createdAt).toLocaleDateString("en-NG")],
+  ];
+  return (
+    <div className="mt-6 space-y-4 border-t border-[#ECE8E1] pt-6">
+      <p className="text-xs font-semibold tracking-wider text-[#6E6A63] uppercase">Your submitted details</p>
+      <div className="relative h-44 w-full overflow-hidden rounded-xl bg-[#EFEDE8]">
+        <Image
+          src={seller.shopFrontImage.url}
+          alt={seller.shopFrontImage.alt}
+          fill
+          sizes="(max-width: 640px) 100vw, 576px"
+          className="object-cover"
+        />
+      </div>
+      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs font-semibold text-[#6E6A63]">{label}</dt>
+            <dd className="text-[#111111]">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

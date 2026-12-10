@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
-import { Heart, Menu, Search, ShoppingBag, ShieldCheck, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Heart, Menu, Search, ShoppingBag, ShieldCheck, Store, X } from "lucide-react";
 import { selectCartCount, useCartStore } from "@/lib/store/cart-store";
 import { useAccountStore } from "@/lib/store/account-store";
+import { fetchMySeller } from "@/lib/sellers/client";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -35,6 +36,19 @@ export function Navbar() {
   const likeCount = useAccountStore((state) => state.likedIds.length);
   const openAuth = useAccountStore((state) => state.openAuth);
   const isSignedIn = accountStatus === "signed_in";
+
+  // Approved sellers get a dashboard button in place of the admin one.
+  const [isApprovedSeller, setIsApprovedSeller] = useState(false);
+  useEffect(() => {
+    if (!isSignedIn || isAdmin) return;
+    let active = true;
+    fetchMySeller()
+      .then((seller) => active && setIsApprovedSeller(seller?.status === "approved"))
+      .catch(() => active && setIsApprovedSeller(false));
+    return () => {
+      active = false;
+    };
+  }, [isSignedIn, isAdmin]);
 
   const mounted = useIsClient();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -120,6 +134,17 @@ export function Navbar() {
               title="Admin dashboard"
             >
               <ShieldCheck className="h-[18px] w-[18px] stroke-[1.75]" />
+            </Link>
+          )}
+
+          {!isAdmin && isApprovedSeller && (
+            <Link
+              href="/seller"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
+              aria-label="Seller dashboard"
+              title="Seller dashboard"
+            >
+              <Store className="h-[18px] w-[18px] stroke-[1.75]" />
             </Link>
           )}
 
