@@ -287,7 +287,7 @@ function SignupView({
             className={inputClass}
           />
         </Field>
-        <Field label="Phone number">
+        <Field label="Phone number(whatsapp)">
           <input
             type="tel"
             autoComplete="tel"

@@ -31,3 +31,5 @@ next-env.d.ts
 assets/models/
 assets/contact-sheet.jpg
 assets/cloudinary-migration-log.json
+.vercel
+.env*
