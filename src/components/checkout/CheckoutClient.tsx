@@ -20,6 +20,8 @@ import {
   Store,
   Truck,
 } from "lucide-react";
+import { getClientAuth } from "@/lib/firebase/client";
+import { useAccountStore } from "@/lib/store/account-store";
 import { STORE_INFO } from "@/lib/constants/store";
 import {
   DEFAULT_BANK_TRANSFER,
@@ -58,6 +60,14 @@ export function CheckoutClient() {
   const items = useCartStore((state) => state.items);
   const subtotalKobo = useCartStore(selectCartSubtotalKobo);
   const clearCart = useCartStore((state) => state.clearCart);
+
+  // Signed-in customers' saved details show as placeholders and are used when the field is left empty.
+  const isSignedIn = useAccountStore((s) => s.status === "signed_in");
+  const accountUser = useAccountStore((s) => s.user);
+  const accountProfile = useAccountStore((s) => s.profile);
+  const savedName = accountProfile?.name || accountUser?.displayName || "";
+  const savedPhone = accountProfile?.phone || "";
+  const savedEmail = accountProfile?.email || accountUser?.email || "";
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -100,10 +110,11 @@ export function CheckoutClient() {
     event.preventDefault();
     if (items.length === 0 || isSubmitting) return;
 
+    // Empty contact fields fall back to the signed-in customer's saved details.
     const parsed = checkoutFormSchema.safeParse({
-      fullName,
-      phone,
-      email,
+      fullName: fullName.trim() || (isSignedIn ? savedName : ""),
+      phone: phone.trim() || (isSignedIn ? savedPhone : ""),
+      email: email.trim() || (isSignedIn ? savedEmail : ""),
       fulfillmentType,
       deliveryZone,
       deliveryAddress,
@@ -128,9 +139,15 @@ export function CheckoutClient() {
     setIsSubmitting(true);
     try {
       // The server re-prices the cart and checks stock; client totals are not trusted.
+      // Send the Firebase token when signed in so the order is saved to their account.
+      const currentUser = getClientAuth().currentUser;
+      const token = currentUser ? await currentUser.getIdToken() : null;
       const response = await fetch("/api/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           form: parsed.data,
           items: items.map((item) => ({
@@ -500,9 +517,15 @@ export function CheckoutClient() {
                   1. Contact Information
                 </h2>
                 <span className="text-[11px] font-medium text-[#6E6A63]">
-                  Guest checkout — no account required
+                  {isSignedIn ? "Signed in — saved details are used" : "Guest checkout — no account required"}
                 </span>
               </div>
+
+              {isSignedIn && (
+                <p className="mt-2 text-[11px] text-[#6E6A63]">
+                  Your saved details appear in grey. Leave a field empty to use them, or type to change it for this order.
+                </p>
+              )}
 
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
@@ -517,7 +540,7 @@ export function CheckoutClient() {
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Chidinma Okafor"
+                    placeholder={isSignedIn && savedName ? savedName : "e.g. Chidinma Okafor"}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
                   />
                   {fieldErrors.fullName && (
@@ -539,7 +562,7 @@ export function CheckoutClient() {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. 0803 123 4567"
+                    placeholder={isSignedIn && savedPhone ? savedPhone : "e.g. 0803 123 4567"}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
                   />
                   <p className="mt-1 text-[11px] text-[#6E6A63]">
@@ -565,7 +588,7 @@ export function CheckoutClient() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
+                    placeholder={isSignedIn && savedEmail ? savedEmail : "you@example.com"}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
                   />
                   {fieldErrors.email && (

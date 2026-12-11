@@ -135,6 +135,8 @@ export interface OrderItem {
 export interface Order {
   id: string;
   orderCode: string;
+  /** Firebase user ID of the buyer when they were signed in at checkout. */
+  userId?: string;
   customer: OrderCustomer;
   fulfillmentType: FulfillmentType;
   deliveryZone?: DeliveryZone;

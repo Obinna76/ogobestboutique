@@ -1,4 +1,5 @@
 import "server-only";
+import type { Firestore } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type { Order } from "@/types/store";
 
@@ -28,8 +29,11 @@ export async function findOrderByCodeAndPhone(
   const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
   if (normalizePhone(order.customer.phone) !== cleanPhone) return null;
 
-  // Show each seller's business name on the tracking page. Only names are added,
-  // not bank or other private seller details.
+  return withSellerNames(db, order);
+}
+
+/** Adds each seller's business name. Only names are added, not bank or other private seller details. */
+async function withSellerNames(db: Firestore, order: Order): Promise<Order> {
   if (order.sellerIds && order.sellerIds.length > 0) {
     const sellerSnaps = await Promise.all(order.sellerIds.map((id) => db.collection("sellers").doc(id).get()));
     order.sellerNames = Object.fromEntries(
@@ -37,4 +41,27 @@ export async function findOrderByCodeAndPhone(
     );
   }
   return order;
+}
+
+/** All orders placed while signed in as this user, newest first. */
+export async function listOrdersForUser(uid: string): Promise<Order[]> {
+  const db = getAdminDb();
+  if (!db) return [];
+
+  const snap = await db.collection("orders").where("userId", "==", uid).get();
+  const orders = snap.docs.map((doc) => ({ ...(doc.data() as Omit<Order, "id">), id: doc.id }) as Order);
+  return orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** One order, only if it belongs to this user. */
+export async function findOrderForUser(orderId: string, uid: string): Promise<Order | null> {
+  const db = getAdminDb();
+  if (!db) return null;
+
+  const snap = await db.collection("orders").doc(orderId.trim().toLowerCase()).get();
+  if (!snap.exists) return null;
+
+  const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
+  if (order.userId !== uid) return null;
+  return withSellerNames(db, order);
 }

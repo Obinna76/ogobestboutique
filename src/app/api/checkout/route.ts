@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { CheckoutError, createOrder } from "@/lib/checkout/create-order";
 import { releaseUnpaidOrder } from "@/lib/checkout/payments";
+import { verifyUserRequest } from "@/lib/firebase/require-user";
 import { initializeTransaction } from "@/lib/paystack/client";
 import { checkoutFormSchema } from "@/lib/validation/checkout";
 
@@ -43,8 +44,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
+  // Guests can still check out. A signed-in buyer's order is linked to their account.
+  const hasToken = Boolean(request.headers.get("authorization"));
+  const user = hasToken ? await verifyUserRequest(request) : null;
+
   try {
-    const order = await createOrder(parsed.data);
+    const order = await createOrder({ ...parsed.data, userId: user?.ok ? user.uid : undefined });
     if (order.paymentMethod !== "paystack") {
       return NextResponse.json({ order }, { status: 201 });
     }

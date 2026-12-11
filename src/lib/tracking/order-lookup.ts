@@ -1,8 +1,32 @@
 "use client";
 
 import type { Order, OrderRefund } from "@/types/store";
+import { getClientAuth } from "@/lib/firebase/client";
 
 const SESSION_KEY = "ogobest-tracking-session";
+
+/** GET for the signed-in user's own orders. Throws when not signed in. */
+async function fetchWithSession<T>(path: string): Promise<T> {
+  const user = getClientAuth().currentUser;
+  if (!user) throw new Error("Please log in first.");
+  const token = await user.getIdToken();
+  const response = await fetch(path, { headers: { Authorization: `Bearer ${token}` } });
+  const data = (await response.json().catch(() => ({}))) as { error?: string } & T;
+  if (!response.ok) throw new Error(data.error ?? "Could not load your orders.");
+  return data;
+}
+
+/** The signed-in user's orders, newest first. No order code or phone needed. */
+export async function fetchMyOrders(): Promise<Order[]> {
+  const data = await fetchWithSession<{ orders: Order[] }>("/api/orders/mine");
+  return data.orders;
+}
+
+/** One of the signed-in user's orders. Rejects when it isn't theirs. */
+export async function fetchMyOrder(orderId: string): Promise<Order> {
+  const data = await fetchWithSession<{ order: Order }>(`/api/orders/mine/${encodeURIComponent(orderId)}`);
+  return data.order;
+}
 
 interface TrackingSession {
   orderCode: string;

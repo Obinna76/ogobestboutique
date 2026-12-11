@@ -20,6 +20,8 @@ export interface CheckoutLine {
 export interface CheckoutRequest {
   form: CheckoutFormValues;
   items: CheckoutLine[];
+  /** Set only when the buyer sent a valid signed-in token. */
+  userId?: string;
 }
 
 export class CheckoutError extends Error {
@@ -159,6 +161,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
         const order: Order = withoutUndefined({
           id: orderId,
           orderCode,
+          userId: request.userId,
           customer: withoutUndefined({
             fullName: form.fullName,
             phone: form.phone,

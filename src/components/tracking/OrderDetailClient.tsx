@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, PackageSearch } from "lucide-react";
-import { getTrackingSession, lookupOrder } from "@/lib/tracking/order-lookup";
+import { fetchMyOrder, getTrackingSession, lookupOrder } from "@/lib/tracking/order-lookup";
+import { useAccountStore } from "@/lib/store/account-store";
 import type { Order } from "@/types/store";
 import { OrderTrackingView } from "@/components/tracking/OrderTrackingView";
 
@@ -18,18 +19,25 @@ type LoadState =
   | { status: "error"; message: string };
 
 /**
- * Order details need the phone number used at checkout. The track page stores it
- * for this session, so customers reach this page only after a successful lookup.
+ * Signed-in customers load their own orders directly. Guests need the order code and
+ * phone number from the track page, which is stored for this session.
  */
 export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
+  const authStatus = useAccountStore((s) => s.status);
 
   useEffect(() => {
+    // Wait until we know whether someone is signed in.
+    if (authStatus === "loading") return;
+
     let cancelled = false;
     const session = getTrackingSession();
-    const request = session
-      ? lookupOrder(orderId, session.phone)
-      : Promise.reject(new Error("No lookup session."));
+    const guestLookup = () =>
+      session ? lookupOrder(orderId, session.phone) : Promise.reject(new Error("No lookup session."));
+    const request =
+      authStatus === "signed_in"
+        ? fetchMyOrder(orderId).catch(() => guestLookup())
+        : guestLookup();
 
     request
       .then((order) => {
@@ -48,7 +56,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
     return () => {
       cancelled = true;
     };
-  }, [orderId]);
+  }, [orderId, authStatus]);
 
   const order = state.status === "ready" ? state.order : null;
 

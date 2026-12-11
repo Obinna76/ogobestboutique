@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PackageSearch, Search } from "lucide-react";
-import { lookupOrder, saveTrackingSession } from "@/lib/tracking/order-lookup";
+import { fetchMyOrders, lookupOrder, saveTrackingSession } from "@/lib/tracking/order-lookup";
+import { useAccountStore } from "@/lib/store/account-store";
+import { TRACKING_STAGE_LABELS } from "@/lib/constants/store";
+import { formatNaira } from "@/lib/utils/currency";
 import type { Order } from "@/types/store";
 import { OrderTrackingView } from "@/components/tracking/OrderTrackingView";
 
@@ -14,6 +17,24 @@ export function TrackOrderClient() {
   const [notFoundError, setNotFoundError] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const signedIn = useAccountStore((s) => s.status === "signed_in");
+  const [myOrders, setMyOrders] = useState<Order[] | null>(null);
+  const [myOrdersError, setMyOrdersError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    let cancelled = false;
+    fetchMyOrders()
+      .then((orders) => {
+        if (!cancelled) setMyOrders(orders);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setMyOrdersError(error instanceof Error ? error.message : "Could not load your orders.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn]);
 
   async function handleLookup(event: React.FormEvent) {
     event.preventDefault();
@@ -116,6 +137,46 @@ export function TrackOrderClient() {
 
       {/* Tracking Result Area */}
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10">
+        {signedIn && !selectedOrder && (
+          <div className="mb-10">
+            <h2 className="font-sans text-base font-bold text-[#111111]">Your orders</h2>
+            {myOrdersError && (
+              <p role="alert" className="mt-3 text-xs text-red-700">
+                {myOrdersError}
+              </p>
+            )}
+            {!myOrdersError && myOrders === null && (
+              <p className="mt-3 text-sm text-[#6E6A63]">Loading your orders…</p>
+            )}
+            {myOrders?.length === 0 && (
+              <p className="mt-3 rounded-2xl border border-dashed border-[#DED9D0] p-6 text-center text-sm text-[#6E6A63]">
+                You have no orders yet.
+              </p>
+            )}
+            {myOrders && myOrders.length > 0 && (
+              <ul className="mt-4 divide-y divide-[#ECE8E1] rounded-2xl border border-[#ECE8E1] bg-white">
+                {myOrders.map((order) => (
+                  <li key={order.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-xs font-semibold text-[#111111]">{order.orderCode}</p>
+                      <p className="text-xs text-[#6E6A63]">
+                        {new Date(order.createdAt).toLocaleDateString("en-NG")} · {formatNaira(order.totalKobo)} ·{" "}
+                        {TRACKING_STAGE_LABELS[order.trackingStatus]}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/orders/${order.id}`}
+                      className="rounded-full border border-[#111111] px-4 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#111111] hover:text-white"
+                    >
+                      View order
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         {notFoundError ? (
           <div className="mx-auto max-w-lg rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] px-6 py-14 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#111111]">
