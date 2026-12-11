@@ -269,6 +269,8 @@ export interface Seller {
   status: SellerStatus;
   /** Commission the platform keeps from each sale, as a percentage. */
   commissionPercent: number;
+  /** The seller agreement version the seller ticked when applying. */
+  agreement?: { version: string; acceptedAt: string };
   createdAt: string;
   updatedAt: string;
 }

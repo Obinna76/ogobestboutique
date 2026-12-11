@@ -8,6 +8,7 @@ import {
   submitSellerApplication,
   type PaystackBankOption,
 } from "@/lib/sellers/client";
+import { SELLER_AGREEMENT, SELLER_AGREEMENT_TITLE, SELLER_AGREEMENT_VERSION } from "@/lib/sellers/agreement";
 import { sellerApplicationSchema } from "@/lib/sellers/schema";
 import type { ProductImage, Seller } from "@/types/store";
 
@@ -25,6 +26,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
   const [shopFile, setShopFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const previewUrl = useMemo(() => (shopFile ? URL.createObjectURL(shopFile) : null), [shopFile]);
   useEffect(() => {
@@ -50,6 +52,10 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
       setError("Upload a photo of your shop front.");
       return;
     }
+    if (!agreed) {
+      setError("Please read and tick that you agree to the Seller Agreement.");
+      return;
+    }
     const bankName = banks.find((b) => b.code === bankCode)?.name ?? "";
     const draft = { businessName, businessAddress, bankCode, bankName, accountNumber };
     // Check the text fields before uploading anything.
@@ -71,6 +77,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
       const seller = await submitSellerApplication({
         ...check.data,
         shopFrontImage: { publicId: image.publicId, url: image.url, alt: image.alt },
+        agreementAccepted: true,
       });
       onSubmitted(seller);
     } catch (err) {
@@ -171,6 +178,33 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
         )}
       </div>
 
+      <div>
+        <p className={labelClass}>{SELLER_AGREEMENT_TITLE}</p>
+        <div className="mt-2 max-h-64 space-y-4 overflow-y-auto rounded-xl border border-[#DED9D0] bg-[#F7F5F2] p-4 text-xs leading-relaxed text-[#4D4942]">
+          {SELLER_AGREEMENT.map((section) => (
+            <section key={section.heading}>
+              <h3 className="font-semibold text-[#111111]">{section.heading}</h3>
+              {section.body.map((paragraph) => (
+                <p key={paragraph} className="mt-1">
+                  {paragraph}
+                </p>
+              ))}
+            </section>
+          ))}
+          <p className="text-[11px] text-[#6E6A63]">Agreement version {SELLER_AGREEMENT_VERSION}</p>
+        </div>
+
+        <label className="mt-3 flex items-start gap-3 text-xs text-[#111111]">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(e) => setAgreed(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[#111111]"
+          />
+          <span>I have read and agree to the {SELLER_AGREEMENT_TITLE}.</span>
+        </label>
+      </div>
+
       {error && (
         <p role="alert" className="text-xs text-red-700">
           {error}
@@ -179,7 +213,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
 
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || !agreed}
         className="h-11 w-full rounded-full bg-[#111111] text-xs font-semibold tracking-wide text-white hover:bg-[#2A2A2A] disabled:opacity-60"
       >
         {busy ? "Submitting…" : "Submit application"}

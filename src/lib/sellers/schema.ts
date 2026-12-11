@@ -15,6 +15,9 @@ export const sellerApplicationSchema = z.object({
     url: z.string().url(),
     alt: z.string().min(1),
   }),
+  agreementAccepted: z.literal(true, {
+    message: "Please read and tick that you agree to the Seller Agreement.",
+  }),
 });
 
 export type SellerApplicationInput = z.infer<typeof sellerApplicationSchema>;

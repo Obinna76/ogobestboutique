@@ -51,7 +51,18 @@ export async function getProfile(uid: string): Promise<UserProfile | null> {
 
 /** Creates a profile for accounts that have none yet (e.g. first Google sign-in). */
 export async function ensureProfile(user: User): Promise<void> {
-  if (await getProfile(user.uid)) return;
+  const existing = await getProfile(user.uid);
+  if (existing) {
+    // Backfill the email for accounts saved before it was stored (e.g. Google sign-ins).
+    if (!existing.email && user.email) {
+      await setDoc(
+        profileRef(user.uid),
+        { email: user.email, updatedAt: new Date().toISOString() },
+        { merge: true },
+      );
+    }
+    return;
+  }
   const now = new Date().toISOString();
   await setDoc(profileRef(user.uid), {
     name: user.displayName ?? "",

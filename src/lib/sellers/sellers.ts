@@ -1,5 +1,6 @@
 import "server-only";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { SELLER_AGREEMENT_VERSION } from "@/lib/sellers/agreement";
 import type { SellerApplicationInput } from "@/lib/sellers/schema";
 import type { Seller, SellerStatus } from "@/types/store";
 
@@ -45,6 +46,7 @@ export async function createSellerApplication(input: {
     },
     status: "pending",
     commissionPercent: SELLER_COMMISSION_PERCENT,
+    agreement: { version: SELLER_AGREEMENT_VERSION, acceptedAt: now },
     createdAt: now,
     updatedAt: now,
   };

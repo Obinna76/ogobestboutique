@@ -115,7 +115,7 @@ export const useAccountStore = create<AccountState>()((set, get) => {
 
   async function loadAccount(user: User, welcome = false) {
     let profile = await getProfile(user.uid);
-    if (!profile) {
+    if (!profile || !profile.email) {
       await ensureProfile(user);
       profile = await getProfile(user.uid);
     }
