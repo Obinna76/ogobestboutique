@@ -148,3 +148,36 @@
 - Verify Firestore Security Rules and Admin route protection.
 - Audit mobile responsiveness, accessibility (keyboard nav, contrast, alt text), and Core Web Vitals.
 - Prepare **Vercel Deployment Checklist** (adding production Firebase, Cloudinary, and Paystack live keys + configuring the Paystack webhook URL).
+
+---
+
+## Phase 10 — Seller Marketplace *(Built and pushed · Browser testing pending)*
+**Goal**: Let approved local businesses sell through OgoBest Boutique. Customers pay OgoBest; OgoBest handles delivery follow-up and pays each seller manually.
+
+**Business rules (agreed)**
+- Commission: 5% per seller.
+- Sellers are approved manually by admin.
+- Payouts are manual (no automated transfers).
+- One order can contain items from several sellers.
+- Seller must deliver within 48 hours of payment, or the item is cancelled.
+- If the item was paid for, the buyer provides bank details and the admin approves and sends the refund manually.
+- Customer confirms "Received"; if they don't, the order auto-completes after 3 days.
+
+**Done**
+- [x] **Sell With Us** page (`/sell`): application form (business name, address, bank account verified via Paystack, shop front image). Submitted details are shown read-only regardless of status.
+- [x] **Seller dashboard** (`/seller`): Products tab (create/edit; edits reset to "pending review"; can set live only when approved; stock per size/colour) and Orders tab (own items only, customer name/phone/address, 48-hour deadline, forward-only delivery steps).
+- [x] **Admin Sellers tab**: refund requests panel, then sellers list filtered by status. Each seller card collapses to a summary row; details and Approve/Reject/Suspend/Reopen show on expand.
+- [x] **Admin seller page** (`/admin/sellers/[sellerId]`): same collapsible seller section, plus the seller's products with product Approve/Reject.
+- [x] **Product review**: admin approves or rejects seller products; only approved products go live.
+- [x] **Seller ticks**: blue tick for admin-posted products, yellow tick for seller-posted products (labels on product cards and in admin).
+- [x] **Order tracking**: customer sees per-seller delivery progress, confirms receipt, and can submit refund bank details when a seller item is cancelled.
+- [x] **Auto-complete**: daily Vercel cron (`/api/cron/complete-orders`, 06:00) completes orders 3 days after delivery, protected by `CRON_SECRET`.
+- [x] **Late-item cancellation**: cron-based check cancels undelivered seller items 48 hours after payment, restores stock, and opens a refund request when the order was paid.
+- [x] **Firestore rules** for `sellers` (owner read only, no client writes), deployed.
+
+**Still to do**
+- [ ] Test the full flow in the browser: apply → approve → post product → approve product → order → deliver → confirm → payout records.
+- [ ] Test a refund end to end (cancel → bank details → admin approve → mark refunded).
+- [ ] Confirm `CRON_SECRET` is set in production and the cron runs on schedule.
+- [ ] Backfill the `email` on user profiles when it is missing (e.g., accounts created with Google sign-in).
+- [ ] Decide on Firestore quota: Blaze billing and/or a separate dev Firebase project before launch.
