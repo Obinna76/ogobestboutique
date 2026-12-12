@@ -2,16 +2,16 @@ import type { CategoryInfo, TrackingStatus } from "@/types/store";
 
 export const STORE_INFO = {
   name: "OgoBest Boutique",
-  tagline: "Curated fashion, shoes, bags & accessories in Enugu.",
+  tagline: "Curated fashion, shoes, bags & accessories across Nigeria.",
   description:
-    "OgoBest Boutique is a Unisex fashion boutique at Ogbete Main Market, Holy Ghost Park, Enugu. Shop women's wear, men's wear, shoes, bags, and accessories online with pickup or nationwide delivery.",
+    "OgoBest Boutique is a Unisex fashion boutique with its head office at Alaba Market, Lagos, and a branch at Ogbete Main Market, Enugu. Shop women's wear, men's wear, shoes, bags, and accessories online, with pickup or delivery to every state in Nigeria.",
   address: {
-    street: "Ogbete Main Market, Holy Ghost Park",
-    city: "Enugu",
-    postalCode: "400102",
-    state: "Enugu",
+    street: "Alaba Market",
+    city: "Lagos",
+    postalCode: "",
+    state: "Lagos",
     country: "Nigeria",
-    full: "Ogbete Main Market, Holy Ghost Park, Enugu 400102, Nigeria",
+    full: "Alaba Market, Lagos State, Nigeria (head office)",
   },
   hours: {
     summary: "Monday – Saturday: 8:00 AM – 4:00 PM (Closed Sundays)",

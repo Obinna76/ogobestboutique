@@ -14,7 +14,7 @@ export const SELLER_AGREEMENT: AgreementSection[] = [
   {
     heading: "1. Who this agreement is between",
     body: [
-      "This agreement is between OgoBest Boutique, Ogbete Main Market, Holy Ghost Park, Enugu (\"OgoBest\"), and the business named in your seller application (\"you\").",
+      "This agreement is between OgoBest Boutique, Alaba Market, Lagos State (\"OgoBest\"), and the business named in your seller application (\"you\").",
     ],
   },
   {

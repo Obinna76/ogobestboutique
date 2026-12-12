@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BadgeCheck, ArrowLeft } from "lucide-react";
 import { saveProductReview, subscribeToAdminProducts } from "@/lib/data/admin-sync";
-import { fetchAdminSellers, setAdminSellerStatus } from "@/lib/sellers/client";
+import { fetchAdminSellers, setAdminSellerState, setAdminSellerStatus } from "@/lib/sellers/client";
 import { formatNaira } from "@/lib/utils/currency";
 import { getProductTotalStock } from "@/lib/utils/catalog";
+import { stateName } from "@/lib/constants/nigeria-states";
+import { StateSelect } from "@/components/account/AuthModal";
 import type { Product, Seller, SellerStatus } from "@/types/store";
 
 const REVIEW_STYLE: Record<NonNullable<Product["reviewStatus"]>, string> = {
@@ -29,6 +31,7 @@ export function AdminSellerDetail({ sellerId }: { sellerId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [stateDraft, setStateDraft] = useState("");
 
   useEffect(() => {
     fetchAdminSellers()
@@ -52,6 +55,20 @@ export function AdminSellerDetail({ sellerId }: { sellerId: string }) {
       setSeller(await setAdminSellerStatus(seller.id, status));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update this seller.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function saveSellerState() {
+    if (!seller || !stateDraft) return;
+    setBusyId("seller");
+    setError(null);
+    try {
+      setSeller(await setAdminSellerState(seller.id, stateDraft));
+      setStateDraft("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update the state.");
     } finally {
       setBusyId(null);
     }
@@ -101,6 +118,7 @@ export function AdminSellerDetail({ sellerId }: { sellerId: string }) {
                   {seller.status}
                 </span>
               </div>
+              <p className="truncate text-xs text-[#4D4942]">{seller.email}</p>
               <p className="truncate text-xs text-[#4D4942]">{seller.businessAddress}</p>
               <p className="text-xs text-[#6E6A63]">
                 {products?.length ?? 0} {products?.length === 1 ? "product" : "products"}
@@ -133,7 +151,21 @@ export function AdminSellerDetail({ sellerId }: { sellerId: string }) {
                 <Detail label="Account name" value={seller.bank.accountName} />
                 <Detail label="Commission" value={`${seller.commissionPercent}%`} />
                 <Detail label="Applied" value={new Date(seller.createdAt).toLocaleDateString("en-NG")} />
+                <Detail label="State" value={stateName(seller.state) || "Not set"} />
               </dl>
+
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-56 flex-1">
+                  <p className="mb-1 text-xs font-semibold text-[#6E6A63]">Change state (admin only)</p>
+                  <StateSelect value={stateDraft} onChange={setStateDraft} />
+                </div>
+                <ActionButton
+                  label="Save state"
+                  dark
+                  disabled={busyId === "seller" || !stateDraft}
+                  onClick={saveSellerState}
+                />
+              </div>
 
               <div className="flex flex-wrap gap-2">
                 {seller.status !== "approved" && (

@@ -1,5 +1,12 @@
 import "server-only";
-import { getDeliveryFeeKobo, DELIVERY_ZONES } from "@/lib/constants/checkout";
+import { stateName } from "@/lib/constants/nigeria-states";
+import { COLLECTION_CENTERS_COLLECTION, DEFAULTS_DOC_ID } from "@/lib/collection/centers";
+import {
+  DEFAULT_OTHER_STATE_FEE_KOBO,
+  DEFAULT_SAME_STATE_FEE_KOBO,
+  deliveryFeeKobo as computeDeliveryFee,
+} from "@/lib/collection/fees";
+import { productStateId } from "@/lib/utils/catalog";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { getIntegrationReadiness } from "@/lib/utils/env";
 import type { CheckoutFormValues } from "@/lib/validation/checkout";
@@ -91,6 +98,27 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
 
         const productRefs = productIds.map((id) => db.collection("products").doc(id));
         const snapshots = await Promise.all(productRefs.map((ref) => tx.get(ref)));
+
+        // Delivery fee settings (defaults and the destination's override), read in this transaction.
+        const isPickup = form.fulfillmentType === "pickup";
+        const centersCollection = db.collection(COLLECTION_CENTERS_COLLECTION);
+        const [defaultsSnap, overrideSnap] = isPickup
+          ? [null, null]
+          : await Promise.all([
+              tx.get(centersCollection.doc(DEFAULTS_DOC_ID)),
+              tx.get(centersCollection.doc(form.deliveryState ?? "")),
+            ]);
+        const defaultsData = defaultsSnap?.data();
+        const defaults = {
+          sameStateKobo:
+            typeof defaultsData?.sameStateKobo === "number" ? defaultsData.sameStateKobo : DEFAULT_SAME_STATE_FEE_KOBO,
+          otherStateKobo:
+            typeof defaultsData?.otherStateKobo === "number" ? defaultsData.otherStateKobo : DEFAULT_OTHER_STATE_FEE_KOBO,
+        };
+        const destinationOverride = overrideSnap?.data()?.deliveryFeeKobo;
+        const centerOverrides = new Map<string, number | null>(
+          typeof destinationOverride === "number" ? [[form.deliveryState ?? "", destinationOverride]] : [],
+        );
         const products = new Map<string, Product>();
         snapshots.forEach((snap, index) => {
           if (snap.exists) {
@@ -99,6 +127,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
         });
 
         const orderItems: OrderItem[] = [];
+        const originStates: Array<string | undefined> = [];
         let subtotalKobo = 0;
         const updatedVariants = new Map<string, ProductVariant[]>();
 
@@ -125,6 +154,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
 
           const unitPriceKobo = variant.priceOverrideKobo ?? product.priceKobo;
           subtotalKobo += unitPriceKobo * line.quantity;
+          originStates.push(productStateId(product));
           const imageIndex = variant.imageIndex ?? 0;
           orderItems.push({
             ...(product.sellerId ? { sellerId: product.sellerId } : {}),
@@ -141,9 +171,17 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
         }
 
         const now = new Date().toISOString();
-        const deliveryFeeKobo = getDeliveryFeeKobo(form.fulfillmentType, form.deliveryZone);
+        // Same-state fee only when every item is sold from the buyer's own state.
+        const sameState = originStates.every((state) => state !== undefined && state === form.deliveryState);
+        const deliveryFeeKobo = isPickup
+          ? 0
+          : computeDeliveryFee({
+              sameState,
+              destinationStateId: form.deliveryState ?? "",
+              centerOverrides,
+              defaults,
+            });
         const totalKobo = subtotalKobo + deliveryFeeKobo;
-        const isPickup = form.fulfillmentType === "pickup";
         const paymentStatus: PaymentStatus =
           form.paymentMethod === "paystack"
             ? "pending"
@@ -151,9 +189,8 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
               ? "awaiting_transfer"
               : "pay_on_pickup";
         const initialLocation = isPickup
-          ? "OgoBest Boutique, Ogbete Main Market, Holy Ghost Park, Enugu"
-          : "Order received at OgoBest Boutique, Enugu";
-        const zoneInfo = DELIVERY_ZONES.find((z) => z.id === form.deliveryZone);
+          ? "OgoBest Boutique (Alaba Market, Lagos or Ogbete Main Market, Enugu)"
+          : "Order received at OgoBest Boutique";
         const sellerIds = [
           ...new Set(orderItems.map((item) => item.sellerId).filter((id): id is string => Boolean(id))),
         ];
@@ -168,7 +205,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
             email: form.email || undefined,
           }),
           fulfillmentType: form.fulfillmentType,
-          deliveryZone: isPickup ? undefined : form.deliveryZone,
+          deliveryState: isPickup ? undefined : form.deliveryState,
           deliveryAddress: isPickup
             ? undefined
             : [form.deliveryAddress, form.deliveryNote].filter(Boolean).join(" — "),
@@ -183,7 +220,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
           currentLocation: initialLocation,
           estimatedDelivery: isPickup
             ? "Ready during store hours (Mon–Sat, 8:00 AM–4:00 PM)"
-            : zoneInfo?.eta,
+            : `Delivery to ${stateName(form.deliveryState)}; timing confirmed by the collection centre`,
           trackingHistory: [
             {
               status: "order_placed",
@@ -193,7 +230,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
                 form.paymentMethod === "bank_transfer"
                   ? "Awaiting bank transfer confirmation via WhatsApp."
                   : form.paymentMethod === "pay_on_pickup"
-                    ? "Reserved for Pay on Pickup at Ogbete Main Market."
+                    ? "Reserved for Pay on Pickup at the boutique."
                     : "Order created; awaiting Paystack payment.",
               timestamp: now,
             },

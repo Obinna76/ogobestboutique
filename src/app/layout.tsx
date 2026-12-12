@@ -21,7 +21,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://ogobestboutique.com.
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: `${STORE_INFO.name} | Fashion, Shoes, Bags & Accessories in Enugu`,
+    default: `${STORE_INFO.name} | Fashion, Shoes, Bags & Accessories across Nigeria`,
     template: `%s | ${STORE_INFO.name}`,
   },
   description: STORE_INFO.description,
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     locale: "en_NG",
     url: siteUrl,
     siteName: STORE_INFO.name,
-    title: `${STORE_INFO.name} — Enugu Fashion Boutique`,
+    title: `${STORE_INFO.name} — Nigerian Fashion Boutique`,
     description: STORE_INFO.description,
     images: [
       {
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${STORE_INFO.name} — Enugu Fashion Boutique`,
+    title: `${STORE_INFO.name} — Nigerian Fashion Boutique`,
     description: STORE_INFO.description,
     images: ["/images/hero-outique.jpg"],
   },

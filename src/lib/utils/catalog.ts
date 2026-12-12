@@ -1,4 +1,5 @@
 import type { CategorySlug, Product, ProductVariant } from "@/types/store";
+import { HEAD_OFFICE_STATE_ID } from "@/lib/constants/nigeria-states";
 
 export type CatalogSortOption =
   | "featured"
@@ -13,6 +14,17 @@ export interface CatalogFilterParams {
   color?: string;
   inStockOnly?: boolean;
   sort?: CatalogSortOption;
+  /** Only products from this state. Omit to show products from every state. */
+  stateId?: string;
+}
+
+/**
+ * The state a product is sold from. Boutique products (no seller) default to the
+ * head office state. Returns undefined for seller products that have no state yet.
+ */
+export function productStateId(product: Product): string | undefined {
+  if (product.state) return product.state;
+  return product.sellerId ? undefined : HEAD_OFFICE_STATE_ID;
 }
 
 export function getProductTotalStock(product: Product): number {
@@ -58,6 +70,10 @@ export function filterAndSortProducts(
 
   const filtered = products.filter((product) => {
     if (!product.isPublished) return false;
+
+    if (filters.stateId && productStateId(product) !== filters.stateId) {
+      return false;
+    }
 
     if (
       filters.category &&

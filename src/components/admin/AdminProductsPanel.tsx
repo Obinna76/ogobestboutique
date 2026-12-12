@@ -490,7 +490,7 @@ export function AdminProductsPanel({
             .replace(/(^-|-$)/g, "")}-${suffix}`,
       name,
       description:
-        draft.description.trim() || "Curated piece from OgoBest Boutique, Enugu.",
+        draft.description.trim() || "Curated piece from OgoBest Boutique, Nigeria.",
       category: draft.category,
       priceKobo: nairaToKobo(priceNum),
       images:

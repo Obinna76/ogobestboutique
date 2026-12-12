@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type { Product } from "@/types/store";
+import { getSellerById } from "@/lib/sellers/sellers";
 
 const PRODUCTS = "products";
 const SELLER_IMAGE_MARKER = "/ogobest/sellers/";
@@ -87,10 +88,13 @@ export async function listSellerProducts(sellerId: string): Promise<Product[]> {
 export async function createSellerProduct(sellerId: string, input: unknown): Promise<Product> {
   const data = parseInput(input);
   if (!data.id.startsWith("prod-")) throw new SellerProductError("Invalid product ID.", 400);
+  const seller = await getSellerById(sellerId);
   const now = new Date().toISOString();
   const product: Product = {
     ...data,
     sellerId,
+    // Products are sold from the seller's state, so the shop filter can use it.
+    ...(seller?.state ? { state: seller.state } : {}),
     featured: false,
     isNewArrival: true,
     isPublished: false,

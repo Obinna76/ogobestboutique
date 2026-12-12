@@ -135,10 +135,10 @@ export const useAccountStore = create<AccountState>()((set, get) => {
       await setLike(pending, true);
     }
 
-    if (profile?.phone) {
+    if (profile?.phone && profile?.state) {
       set({ authOpen: false, welcomeOpen: welcome });
     } else {
-      // Google accounts (and older accounts) need a phone number before continuing.
+      // Google accounts and older accounts need a phone number and state before continuing.
       set({ authOpen: true, authView: "phone" });
     }
   }

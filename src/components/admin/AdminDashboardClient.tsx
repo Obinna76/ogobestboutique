@@ -19,6 +19,7 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  MapPin,
   Store,
   Users,
   X,
@@ -31,10 +32,11 @@ import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
 import { saveProductReview } from "@/lib/data/admin-sync";
 import { AdminSellersPanel } from "@/components/admin/AdminSellersPanel";
+import { AdminCollectionCentresPanel } from "@/components/admin/AdminCollectionCentresPanel";
 import { AdminRefundsPanel } from "@/components/admin/AdminRefundsPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
 
-type AdminTab = "overview" | "orders" | "products" | "sellers" | "customers" | "settings";
+type AdminTab = "overview" | "orders" | "products" | "sellers" | "collection" | "customers" | "settings";
 
 const emptySubscribe = () => () => {};
 function useIsClient(): boolean {
@@ -152,6 +154,7 @@ export function AdminDashboardClient() {
       badge: products.filter((p) => p.reviewStatus === "pending").length,
     },
     { id: "sellers", label: "Sellers", icon: Store },
+    { id: "collection", label: "Collection Centres", icon: MapPin },
     { id: "customers", label: "Customers", icon: Users },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -240,7 +243,7 @@ export function AdminDashboardClient() {
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-white/60 hover:text-[#111111]"
               >
                 <Store className="h-4 w-4" />
-                Ogbete Market Shop
+                Boutique
               </Link>
             </li>
           </ul>
@@ -344,7 +347,7 @@ export function AdminDashboardClient() {
                   Welcome, {STORE_INFO.name}
                 </h1>
                 <p className="text-xs text-[#6E6A63]">
-                  Here&apos;s what&apos;s happening with your Enugu store today
+                  Here&apos;s what&apos;s happening with your boutique today
                 </p>
               </div>
             </div>
@@ -416,6 +419,8 @@ export function AdminDashboardClient() {
                 <AdminSellersPanel products={products} />
               </div>
             )}
+
+            {activeTab === "collection" && <AdminCollectionCentresPanel orders={orders} />}
 
             {activeTab === "customers" && (
               <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">

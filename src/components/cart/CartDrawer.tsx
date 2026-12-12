@@ -8,6 +8,9 @@ import {
   useCartStore,
 } from "@/lib/store/cart-store";
 import { formatNaira } from "@/lib/utils/currency";
+import { stateName } from "@/lib/constants/nigeria-states";
+import { useAccountStore } from "@/lib/store/account-store";
+import { previewDeliveryFeeKobo, useDeliveryTable } from "@/lib/collection/client";
 
 export function CartDrawer() {
   const isDrawerOpen = useCartStore((state) => state.isDrawerOpen);
@@ -16,6 +19,13 @@ export function CartDrawer() {
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
   const subtotalKobo = useCartStore(selectCartSubtotalKobo);
+  const savedStateId = useAccountStore((s) => s.profile?.state ?? "");
+  const deliveryTable = useDeliveryTable();
+  const deliveryFeeKobo = previewDeliveryFeeKobo(
+    deliveryTable,
+    savedStateId,
+    items.map((item) => item.originState),
+  );
 
   if (!isDrawerOpen) return null;
 
@@ -168,9 +178,16 @@ export function CartDrawer() {
                 {formatNaira(subtotalKobo)}
               </span>
             </div>
-            <p className="mt-1 text-xs text-ink-muted">
-              Delivery fee or free Ogbete Market pickup selected at checkout.
-            </p>
+            {savedStateId && deliveryFeeKobo != null ? (
+              <p className="mt-1 text-xs text-ink-muted">
+                Delivery to {stateName(savedStateId)}: {formatNaira(deliveryFeeKobo)}. In-store pickup is free.
+                Final total confirmed at checkout.
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-ink-muted">
+                Delivery fee or free pickup selected at checkout.
+              </p>
+            )}
             <div className="mt-4 flex flex-col gap-2">
               <Link
                 href="/checkout"

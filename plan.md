@@ -159,7 +159,7 @@
 - Sellers are approved manually by admin.
 - Payouts are manual (no automated transfers).
 - One order can contain items from several sellers.
-- Seller must deliver within 48 hours of payment, or the item is cancelled.
+- Seller must hand each paid item over at a collection centre within **24 hours** of payment (buyer in the same state as the seller) or **72 hours** (buyer in another state), or the item is cancelled. Deadlines are per item. *(Replaces the old flat 48-hour rule; see Phases 11–12.)*
 - If the item was paid for, the buyer provides bank details and the admin approves and sends the refund manually.
 - Customer confirms "Received"; if they don't, the order auto-completes after 3 days.
 
@@ -172,7 +172,7 @@
 - [x] **Seller ticks**: blue tick for admin-posted products, yellow tick for seller-posted products (labels on product cards and in admin).
 - [x] **Order tracking**: customer sees per-seller delivery progress, confirms receipt, and can submit refund bank details when a seller item is cancelled.
 - [x] **Auto-complete**: daily Vercel cron (`/api/cron/complete-orders`, 06:00) completes orders 3 days after delivery, protected by `CRON_SECRET`.
-- [x] **Late-item cancellation**: cron-based check cancels undelivered seller items 48 hours after payment, restores stock, and opens a refund request when the order was paid.
+- [x] **Late-item cancellation**: cron-based check cancels undelivered seller items 48 hours after payment, restores stock, and opens a refund request when the order was paid. *(To change to the 24h/72h per-item rule in Phase 12.)*
 - [x] **Firestore rules** for `sellers` (owner read only, no client writes), deployed.
 
 **Still to do**
@@ -181,3 +181,79 @@
 - [ ] Confirm `CRON_SECRET` is set in production and the cron runs on schedule.
 - [ ] Backfill the `email` on user profiles when it is missing (e.g., accounts created with Google sign-in).
 - [ ] Decide on Firestore quota: Blaze billing and/or a separate dev Firebase project before launch.
+
+---
+
+## Phase 11 — States, Shop Filter & Delivery Fees *(Built · browser testing pending)*
+*Done: state list; customer state required (sign-up, phone step, checkout); checkout uses delivery state with admin-entered fees; admin Collection Centres tab with fee per state; seller state on application (locked for seller, admin can change it, products follow); shop All / My state / Other state filter; fees on product cards and cart.*
+*Also done: Enugu-only wording corrected across the site; fee shown on product detail page.*
+**Goal**: Serve all 36 Nigerian states + FCT. Customers see products from every state, can filter by state, and see the delivery fee before paying.
+
+**Locations**
+- **Head office**: Alaba Market, Lagos State.
+- **Enugu**: Ogbete Main Market, Holy Ghost Park, Enugu — a **branch**. Enugu-only wording in the UI is to be corrected to match.
+- **Every state has a collection centre.**
+- The site is for all Nigerian states. Enugu and Lagos are the two physical locations, not the only places served.
+
+**Customer side**
+- [ ] State dropdown (36 states + FCT) at sign-up, saved on the user profile. Google sign-ups choose it at the existing phone step.
+- [ ] Customers **must** have a state: required at sign-up, and asked on their next visit if missing (cannot check out without one).
+- [ ] Checkout: the Enugu Metro / Interstate choice is replaced by a **delivery state** dropdown, pre-filled from the profile and changeable per order. Address and delivery note are always entered per order.
+- [ ] Shop: products from **all states by default**. Filter buttons: **All states** (default), **My state**, **Other state** (opens a modal to pick a state). Filter uses the product's state.
+- [ ] Each product card and the cart show the delivery fee to the selected/saved state.
+
+**Seller side**
+- [ ] Application asks for the seller's state. The state is saved on the seller record.
+- [ ] Seller cannot change their state after registration. Only admin can edit it in the admin panel.
+
+**Products**
+- [ ] A product's state = its seller's state. Boutique-listed products use the head office state (Lagos) unless admin changes it.
+
+**Delivery fees (set per state on each state's Collection Centre page — Phase 12)**
+- **Default fees:** same-state ₦2,500 (goods from the buyer’s own state); other-state ₦5,500. Admin can change both on the Delivery Fees tab.
+- **Per-state override:** admin can set a fee for other-state orders going to a particular state. Blank = the default.
+- Fee is based on the **buyer's delivery state**. For a mixed cart with items from several states, one fee applies to the order: same-state fee only if every item is in the buyer's state, otherwise the other-state fee (or the destination state's own fee).
+
+**Branding / UI corrections**
+- [ ] Replace Enugu-only wording with all-states wording and the head office (Alaba Market, Lagos) in: store info constants, page titles and metadata, footer, Visit Us page, home trust strip, checkout copy, cart copy, order tracking location text, admin copy, and seeded/mock order data.
+
+**Exit Criteria**: A customer in any state can sign up with their state, browse all products, filter by state, see the correct fee, and check out with their delivery state.
+
+---
+
+## Phase 12 — Collection Centre & Seller Handover *(Built · browser testing pending)*
+*Done: seller marks "Delivered to collection centre" after Packed; admin Collected button per seller under each state on the Collection Centres tab; deadline 24h (same state) / 72h (other state) from payment, cancels and refunds as before; collected goods count as finished, so the 3-day auto-complete starts then.*
+*Note: sellers without a state are treated as "other state" (72h) until admin sets their state.*
+**Goal**: Sellers bring paid goods to a collection centre in their state; admin confirms collection and sends goods on to the buyer.
+
+**Collection Centre (admin)**
+- [ ] New **Collection Centre** tab in the admin dashboard, listing all 36 states + FCT.
+- [ ] Opening a state shows:
+  - that state's **delivery fee** (editable here at any time), and
+  - sellers in that state with items waiting for collection (order code, item, size/colour, quantity).
+- [ ] Each item has a **Collected** button. Clicking it confirms the goods are at the centre.
+
+**Seller side (seller dashboard, Orders tab)**
+- [ ] After **Packed**, a button **Delivered to collection centre**. This moves the item to *Awaiting collection*.
+
+**Delivery steps (proposed)**
+- awaiting_packing → packed → delivered_to_collection_centre (seller) → collected (admin) → out_for_delivery → delivered.
+- Replaces the current *dispatched* step with *collected* (to confirm).
+
+**Deadlines and cancellation (replaces the flat 48-hour rule)**
+- Per item, measured from payment:
+  - buyer in the **same state** as the seller → **24 hours** to reach the collection centre;
+  - buyer in **another state** → **72 hours**.
+- Items not handed over by the deadline are cancelled, stock is restored, and a refund is opened if the order was paid (existing refund flow).
+
+**Data**
+- [ ] `collectionCenters/{stateId}`: state, deliveryFeeKobo, updatedAt.
+- [ ] Seller record: state (admin-editable only). Product: state.
+- [ ] Seller item status: add delivered-to-collection-centre and collected timestamps.
+
+**Exit Criteria**: A seller can mark goods delivered to the collection centre, admin can confirm collection by state, late items are cancelled on the 24h/72h rule, and fees come from each state's centre.
+
+**Decisions confirmed**
+- Fees are entered by admin per state; no default amounts.
+- Enugu is a branch; every state has a collection centre.
+- Customers must have a state before checkout.

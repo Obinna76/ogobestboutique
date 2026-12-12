@@ -226,7 +226,8 @@ function SellerOrderCard({
   const [busy, setBusy] = useState(false);
   const current = order.delivery.status;
   const currentIndex = stepIndex(current);
-  const next: SellerDeliveryStatus | undefined = SELLER_DELIVERY_STEPS[currentIndex + 1];
+  // Steps the seller controls. Past "at_collection_centre" (or on older statuses) there is no next step for them.
+  const next: SellerDeliveryStatus | undefined = currentIndex === -1 ? undefined : SELLER_DELIVERY_STEPS[currentIndex + 1];
   const subtotal = order.items.reduce((sum, item) => sum + item.unitPriceKobo * item.quantity, 0);
 
   async function advance() {
@@ -257,19 +258,12 @@ function SellerOrderCard({
 
       {order.deliveryDeadline && next && (
         <p className="mt-3 text-xs font-semibold text-[#111111]">
-          Deliver by {new Date(order.deliveryDeadline).toLocaleString("en-NG")}. Items not delivered in time are cancelled and refunded.
+          Take your items to a collection centre by {new Date(order.deliveryDeadline).toLocaleString("en-NG")}. Items not handed over in time are cancelled and refunded.
         </p>
       )}
 
+      {/* Buyer details are never shown to sellers. OgoBest handles delivery from the collection centre. */}
       <div className="mt-4 grid gap-4 text-xs text-[#4D4942] sm:grid-cols-2">
-        <div>
-          <p className="font-semibold text-[#111111]">Customer</p>
-          <p>{order.customer.fullName} · {order.customer.phone}</p>
-          <p className="mt-1 font-semibold text-[#111111]">
-            {order.fulfillmentType === "pickup" ? "Customer collects in store" : "Deliver to"}
-          </p>
-          {order.fulfillmentType === "delivery" && <p>{order.deliveryAddress || "No address given"}</p>}
-        </div>
         <div>
           <p className="font-semibold text-[#111111]">Your items</p>
           <ul className="mt-1 space-y-1">
@@ -316,8 +310,12 @@ function SellerOrderCard({
         </div>
       ) : current === "cancelled" ? (
         <p className="mt-4 text-xs font-semibold text-red-700">
-          Cancelled: the 48-hour delivery deadline passed. The customer is being refunded.
+          Cancelled: the delivery deadline passed. The customer is being refunded.
         </p>
+      ) : current === "at_collection_centre" ? (
+        <p className="mt-4 text-xs font-semibold text-[#6E6A63]">Waiting for OgoBest to confirm collection.</p>
+      ) : current === "collected" ? (
+        <p className="mt-4 text-xs font-semibold text-emerald-700">Collected by OgoBest.</p>
       ) : (
         <p className="mt-4 text-xs font-semibold text-emerald-700">Delivered</p>
       )}

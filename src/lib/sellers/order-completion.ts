@@ -3,9 +3,20 @@ import { findOrderByCodeAndPhone } from "@/lib/checkout/lookup-order";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type { Order, SellerDeliveryStatus, SellerSettlement } from "@/types/store";
 
-/** A seller's part is finished once it is delivered or cancelled for missing the deadline. */
+/**
+ * A seller's part is finished once OgoBest has collected the goods (or it was delivered
+ * under the old flow), or the items were cancelled for missing the deadline.
+ */
 export function isResolved(status: SellerDeliveryStatus | undefined): boolean {
-  return status === "delivered" || status === "cancelled";
+  return status === "collected" || status === "delivered" || status === "cancelled";
+}
+
+/**
+ * Handed over for the delivery deadline: the goods reached the centre. Any step after
+ * "packed" counts, including the older statuses kept on past orders.
+ */
+export function isHandedOver(status: SellerDeliveryStatus | undefined): boolean {
+  return status !== undefined && status !== "awaiting_packing" && status !== "packed";
 }
 
 /** Days after every seller has delivered before the order closes without the customer's confirmation. */

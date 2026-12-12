@@ -23,11 +23,9 @@ import {
 import { getClientAuth } from "@/lib/firebase/client";
 import { useAccountStore } from "@/lib/store/account-store";
 import { STORE_INFO } from "@/lib/constants/store";
-import {
-  DEFAULT_BANK_TRANSFER,
-  DELIVERY_ZONES,
-  getDeliveryFeeKobo,
-} from "@/lib/constants/checkout";
+import { DEFAULT_BANK_TRANSFER } from "@/lib/constants/checkout";
+import { NIGERIAN_STATES, stateName } from "@/lib/constants/nigeria-states";
+import { previewDeliveryFeeKobo, useDeliveryTable } from "@/lib/collection/client";
 import {
   selectCartSubtotalKobo,
   useCartStore,
@@ -38,12 +36,7 @@ import {
   checkoutFormSchema,
   type CheckoutFormValues,
 } from "@/lib/validation/checkout";
-import type {
-  DeliveryZone,
-  FulfillmentType,
-  Order,
-  PaymentMethod,
-} from "@/types/store";
+import type { FulfillmentType, Order, PaymentMethod } from "@/types/store";
 
 const emptySubscribe = () => () => {};
 function useIsClient(): boolean {
@@ -74,8 +67,10 @@ export function CheckoutClient() {
   const [email, setEmail] = useState("");
   const [fulfillmentType, setFulfillmentType] =
     useState<FulfillmentType>("delivery");
-  const [deliveryZone, setDeliveryZone] =
-    useState<DeliveryZone>("enugu_metro");
+  // Delivery state: starts from the customer's saved state, which they can change for this order.
+  const [chosenState, setChosenState] = useState("");
+  const deliveryTable = useDeliveryTable();
+  const deliveryState = chosenState || accountProfile?.state || "";
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryNote, setDeliveryNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("paystack");
@@ -87,7 +82,15 @@ export function CheckoutClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const deliveryFeeKobo = getDeliveryFeeKobo(fulfillmentType, deliveryZone);
+  // Same-state fee only when every item is sold from the delivery state. The server sets the final fee.
+  const deliveryFeeKobo =
+    fulfillmentType === "pickup"
+      ? 0
+      : (previewDeliveryFeeKobo(
+          deliveryTable,
+          deliveryState,
+          items.map((item) => item.originState),
+        ) ?? 0);
   const totalKobo = subtotalKobo + deliveryFeeKobo;
 
   function handleFulfillmentChange(nextType: FulfillmentType) {
@@ -116,7 +119,7 @@ export function CheckoutClient() {
       phone: phone.trim() || (isSignedIn ? savedPhone : ""),
       email: email.trim() || (isSignedIn ? savedEmail : ""),
       fulfillmentType,
-      deliveryZone,
+      deliveryState,
       deliveryAddress,
       deliveryNote,
       paymentMethod,
@@ -495,8 +498,8 @@ export function CheckoutClient() {
             Checkout
           </h1>
           <p className="mt-1.5 text-xs text-[#5D5952] sm:text-sm">
-            Complete your order for Enugu / nationwide delivery or free pickup at
-            Ogbete Main Market.
+            Complete your order for delivery to any state or free pickup at
+            our Lagos head office or Enugu branch.
           </p>
         </div>
       </section>
@@ -622,7 +625,7 @@ export function CheckoutClient() {
                       Delivery to Address
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#6E6A63]">
-                      Enugu rider or interstate waybill
+                      Delivered to your state
                     </p>
                   </div>
                 </button>
@@ -642,7 +645,7 @@ export function CheckoutClient() {
                       In-Store Pickup (Free)
                     </p>
                     <p className="mt-0.5 text-[11px] text-[#6E6A63]">
-                      Ogbete Main Market, Enugu
+                      Alaba Market, Lagos or Ogbete Main Market, Enugu
                     </p>
                   </div>
                 </button>
@@ -651,42 +654,33 @@ export function CheckoutClient() {
               {fulfillmentType === "delivery" ? (
                 <div className="mt-5 space-y-4">
                   <div>
-                    <p className="text-xs font-semibold text-[#111111]">
-                      Select Delivery Zone
-                    </p>
-                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                      {DELIVERY_ZONES.map((zone) => {
-                        const isSelected = deliveryZone === zone.id;
-                        return (
-                          <button
-                            key={zone.id}
-                            type="button"
-                            onClick={() => setDeliveryZone(zone.id)}
-                            className={`rounded-xl border p-3.5 text-left transition ${
-                              isSelected
-                                ? "border-[#111111] bg-[#111111] text-white"
-                                : "border-[#DED9D0] bg-[#F7F5F2] text-[#111111] hover:border-[#111111]"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold">
-                                {zone.label}
-                              </span>
-                              <span className="text-xs font-semibold">
-                                {formatNaira(zone.feeKobo)}
-                              </span>
-                            </div>
-                            <p
-                              className={`mt-1 text-[11px] ${
-                                isSelected ? "text-white/80" : "text-[#6E6A63]"
-                              }`}
-                            >
-                              {zone.eta}
-                            </p>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <label
+                      htmlFor="deliveryState"
+                      className="block text-xs font-semibold text-[#111111]"
+                    >
+                      Delivery State *
+                    </label>
+                    <select
+                      id="deliveryState"
+                      value={deliveryState}
+                      onChange={(e) => setChosenState(e.target.value)}
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                    >
+                      <option value="">Select the state you are delivering to</option>
+                      {NIGERIAN_STATES.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                    {deliveryState && (
+                      <p className="mt-2 text-xs text-[#5D5952]">
+                        {`Delivery fee to ${stateName(deliveryState)}: ${formatNaira(deliveryFeeKobo)}`}
+                      </p>
+                    )}
+                    {fieldErrors.deliveryState && (
+                      <p className="mt-1 text-xs text-rose-700">{fieldErrors.deliveryState}</p>
+                    )}
                   </div>
 
                   <div>
@@ -701,7 +695,7 @@ export function CheckoutClient() {
                       type="text"
                       value={deliveryAddress}
                       onChange={(e) => setDeliveryAddress(e.target.value)}
-                      placeholder="e.g. 14 Chime Avenue, New Haven, Enugu (near..."
+                      placeholder="e.g. 14 Chime Avenue, Ikeja, Lagos (near..."
                       className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
                     />
                     {fieldErrors.deliveryAddress && (
@@ -846,7 +840,7 @@ export function CheckoutClient() {
                   <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
                   <div className="flex-1">
                     <span className="text-xs font-bold text-[#111111] sm:text-sm">
-                      Pay on Pickup (Ogbete Main Market)
+                      Pay on Pickup (at our boutique)
                     </span>
                     <p className="mt-1 text-xs text-[#6E6A63]">
                       {fulfillmentType === "pickup"
@@ -907,9 +901,7 @@ export function CheckoutClient() {
                 <span>
                   {fulfillmentType === "pickup"
                     ? "In-Store Pickup"
-                    : deliveryZone === "enugu_metro"
-                      ? "Enugu Metro Delivery"
-                      : "Interstate Delivery"}
+                    : `Delivery to ${stateName(deliveryState) || "your state"}`}
                 </span>
                 <span>
                   {deliveryFeeKobo === 0 ? "Free" : formatNaira(deliveryFeeKobo)}

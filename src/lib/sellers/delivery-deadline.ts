@@ -1,37 +1,68 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import type { Transaction } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
-import { isResolved } from "@/lib/sellers/order-completion";
+import { isHandedOver, isResolved } from "@/lib/sellers/order-completion";
 import type { Order, OrderItem, OrderRefund, Product, SellerDelivery } from "@/types/store";
 
-/** Hours a seller has, from payment, to mark their items delivered. */
-export const DELIVERY_DEADLINE_HOURS = 48;
+/** Hours a seller has, from payment, to hand over items when the buyer is in the seller's state. */
+export const SAME_STATE_DEADLINE_HOURS = 24;
+/** Hours a seller has, from payment, to hand over items when the buyer is in another state. */
+export const OTHER_STATE_DEADLINE_HOURS = 72;
 
-export function deliveryDeadlineFor(paidAt: string): string {
-  return new Date(Date.parse(paidAt) + DELIVERY_DEADLINE_HOURS * 60 * 60 * 1000).toISOString();
+const HOUR_MS = 60 * 60 * 1000;
+
+/** 24 hours if the buyer is in the seller's state, otherwise 72 hours. */
+export function deadlineHoursFor(sellerState: string | undefined, deliveryState: string | undefined): number {
+  return sellerState && deliveryState && sellerState === deliveryState
+    ? SAME_STATE_DEADLINE_HOURS
+    : OTHER_STATE_DEADLINE_HOURS;
+}
+
+export function deliveryDeadlineFor(paidAt: string, hours: number): string {
+  return new Date(Date.parse(paidAt) + hours * HOUR_MS).toISOString();
+}
+
+/** Sellers in this order whose items are still not handed over and whose deadline has passed. */
+function overdueSellers(order: Order, sellerStates: Map<string, string | undefined>, now: Date): string[] {
+  if (!order.paidAt) return [];
+  return (order.sellerIds ?? []).filter((id) => {
+    if (isHandedOver(order.sellerDeliveries?.[id]?.status)) return false;
+    const hours = deadlineHoursFor(sellerStates.get(id), order.deliveryState);
+    return now.getTime() >= Date.parse(order.paidAt!) + hours * HOUR_MS;
+  });
+}
+
+async function loadSellerStates(
+  db: NonNullable<ReturnType<typeof getAdminDb>>,
+  sellerIds: string[],
+): Promise<Map<string, string | undefined>> {
+  const snaps = await Promise.all(sellerIds.map((id) => db.collection("sellers").doc(id).get()));
+  return new Map(snaps.map((s) => [s.id, (s.data()?.state as string | undefined) ?? undefined]));
 }
 
 /**
- * Cancels sellers' items that were not delivered within 48 hours of payment.
- * Restores their stock and opens a refund for paid orders. Safe to run twice.
- * Returns how many orders were changed.
+ * Cancels sellers' items that were not handed over at a collection centre by their deadline
+ * (24h same state, 72h other state, from payment). Restores stock and opens a refund for
+ * paid orders. Safe to run twice. Returns how many orders were changed.
  */
 export async function cancelOverdueSellerItems(now: Date = new Date()): Promise<number> {
   const db = getAdminDb();
   if (!db) return 0;
 
-  // Orders paid before this moment are past their 48-hour deadline.
-  const cutoff = new Date(now.getTime() - DELIVERY_DEADLINE_HOURS * 60 * 60 * 1000).toISOString();
+  // The shortest deadline is 24 hours, so only orders paid before this can be overdue.
+  const cutoff = new Date(now.getTime() - SAME_STATE_DEADLINE_HOURS * HOUR_MS).toISOString();
   const snapshot = await db.collection("orders").where("paidAt", "<=", cutoff).get();
 
   let changed = 0;
   for (const doc of snapshot.docs) {
-    const data = doc.data() as Partial<Order>;
+    const data = { ...(doc.data() as Omit<Order, "id">), id: doc.id } as Order;
     if (!data.sellerIds?.length) continue;
-    const overdue = data.sellerIds.filter((id) => !isResolved(data.sellerDeliveries?.[id]?.status));
+    const sellerStates = await loadSellerStates(db, data.sellerIds);
+    const overdue = overdueSellers(data, sellerStates, now);
     if (overdue.length === 0) continue;
     try {
-      await cancelInTransaction(doc.id, overdue, cutoff, now);
+      await cancelInTransaction(doc.id, now);
       changed += 1;
     } catch {
       // Order changed since the query; the next run will look at it again.
@@ -40,7 +71,7 @@ export async function cancelOverdueSellerItems(now: Date = new Date()): Promise<
   return changed;
 }
 
-async function cancelInTransaction(orderId: string, sellerIds: string[], cutoff: string, now: Date): Promise<void> {
+async function cancelInTransaction(orderId: string, now: Date): Promise<void> {
   const db = getAdminDb();
   if (!db) return;
   const orderRef = db.collection("orders").doc(orderId);
@@ -49,9 +80,10 @@ async function cancelInTransaction(orderId: string, sellerIds: string[], cutoff:
     const snap = await tx.get(orderRef);
     if (!snap.exists) return;
     const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
-    if (!order.paidAt || order.paidAt > cutoff) return;
+    if (!order.paidAt || !order.sellerIds?.length) return;
 
-    const stillOverdue = sellerIds.filter((id) => !isResolved(order.sellerDeliveries?.[id]?.status));
+    const sellerStates = await loadSellerStatesInTransaction(db, order.sellerIds, tx);
+    const stillOverdue = overdueSellers(order, sellerStates, now);
     if (stillOverdue.length === 0) return;
 
     const productIds = [...new Set(order.items.filter((i) => stillOverdue.includes(i.sellerId ?? "")).map((i) => i.productId))];
@@ -66,11 +98,12 @@ async function cancelInTransaction(orderId: string, sellerIds: string[], cutoff:
 
     for (const sellerId of stillOverdue) {
       const previous = deliveries[sellerId];
+      const hours = deadlineHoursFor(sellerStates.get(sellerId), order.deliveryState);
       deliveries[sellerId] = {
         status: "cancelled",
         history: [
           ...(previous?.history ?? []),
-          { status: "cancelled", note: "Missed the 48-hour delivery deadline.", timestamp: nowIso },
+          { status: "cancelled", note: `Missed the ${hours}-hour deadline to hand over at a collection centre.`, timestamp: nowIso },
         ],
         updatedAt: nowIso,
       };
@@ -83,7 +116,7 @@ async function cancelInTransaction(orderId: string, sellerIds: string[], cutoff:
           sellerId,
           amountKobo,
           status: "awaiting_bank_details",
-          reason: "Seller did not deliver within 48 hours.",
+          reason: `Seller did not hand over items at a collection centre within ${hours} hours.`,
           createdAt: nowIso,
           updatedAt: nowIso,
         });
@@ -104,6 +137,16 @@ async function cancelInTransaction(orderId: string, sellerIds: string[], cutoff:
       updatedAt: nowIso,
     });
   });
+}
+
+/** Reads seller states inside a transaction, so the deadline check uses the same snapshot as the write. */
+async function loadSellerStatesInTransaction(
+  db: NonNullable<ReturnType<typeof getAdminDb>>,
+  sellerIds: string[],
+  tx: Transaction,
+): Promise<Map<string, string | undefined>> {
+  const snaps = await Promise.all(sellerIds.map((id) => tx.get(db.collection("sellers").doc(id))));
+  return new Map(snaps.map((s) => [s.id, (s.data()?.state as string | undefined) ?? undefined]));
 }
 
 /** Puts cancelled quantities back into stock, by product and SKU. */

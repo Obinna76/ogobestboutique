@@ -111,10 +111,10 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
 
   const destinationLabel =
     order.fulfillmentType === "pickup"
-      ? "Ogbete Pickup"
+      ? "Pickup"
       : order.deliveryZone === "interstate"
         ? "Interstate Park"
-        : "Enugu Delivery";
+        : "Delivery";
 
   const supportUrl = buildWhatsAppUrl(
     `Hello OgoBest Boutique! I need an update on Order *${order.orderCode}*.`,
@@ -238,7 +238,7 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
                   {order.carrierInfo?.waybillNumber
                     ? `Waybill: ${order.carrierInfo.waybillNumber}`
                     : order.carrierInfo?.courierName ||
-                      "Ogbete Main Market, Enugu"}
+                      "OgoBest boutique"}
                 </p>
               </div>
             </div>
@@ -307,7 +307,7 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
           </div>
 
           <div className="my-4 flex items-center gap-2 text-xs font-semibold text-[#111111] sm:text-sm">
-            <span>Ogbete Market, Enugu</span>
+            <span>our boutique</span>
             <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6E6A63]" />
             <span className="truncate">{destinationLabel}</span>
           </div>
@@ -478,14 +478,12 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
               <p className="text-xs font-semibold text-[#111111]">Delivery by seller</p>
               {order.sellerIds.map((sellerId) => {
                 const delivery = order.sellerDeliveries?.[sellerId];
-                const latestNote = delivery?.history.at(-1)?.note;
                 return (
                   <div key={sellerId} className="rounded-xl bg-white p-3.5 text-xs">
                     <p className="font-semibold text-[#111111]">{order.sellerNames?.[sellerId] ?? "Seller"}</p>
                     <p className="mt-0.5 text-[#4D4942]">
                       {SELLER_DELIVERY_LABELS[delivery?.status ?? "awaiting_packing"]}
                     </p>
-                    {latestNote && <p className="mt-0.5 text-[#6E6A63]">{latestNote}</p>}
                   </div>
                 );
               })}

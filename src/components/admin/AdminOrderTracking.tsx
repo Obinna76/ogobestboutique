@@ -33,11 +33,11 @@ interface AdminOrderTrackingProps {
 }
 
 const LOCATION_PRESETS = [
-  "Packed at OgoBest Boutique, Ogbete Main Market",
-  "Dispatched from Holy Ghost Park, Enugu",
+  "Packed at OgoBest Boutique",
+  "Dispatched from the boutique",
   "In Transit — New Haven / Independence Layout",
   "Sent via Peace Mass Transit Waybill",
-  "Ready for Pickup at Ogbete Main Market",
+  "Ready for pickup at the boutique",
 ];
 
 const TRACKING_OPTIONS: TrackingStatus[] = [
@@ -185,7 +185,7 @@ export function AdminOrderTracking({
               required
               value={nextLocation}
               onChange={(e) => setNextLocation(e.target.value)}
-              placeholder="e.g. Approaching New Haven Junction, Enugu"
+              placeholder="e.g. Approaching Ikeja, Lagos"
               className="h-10 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] pr-3 pl-9 text-xs text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
             />
           </div>

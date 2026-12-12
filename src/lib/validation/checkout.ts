@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isNigerianStateId } from "@/lib/constants/nigeria-states";
 
 export const checkoutFormSchema = z
   .object({
@@ -17,13 +18,20 @@ export const checkoutFormSchema = z
       .optional()
       .or(z.literal("")),
     fulfillmentType: z.enum(["delivery", "pickup"]),
-    deliveryZone: z.enum(["enugu_metro", "interstate"]),
+    deliveryState: z.string().trim().optional().or(z.literal("")),
     deliveryAddress: z.string().trim().optional().or(z.literal("")),
     deliveryNote: z.string().trim().optional().or(z.literal("")),
     paymentMethod: z.enum(["paystack", "bank_transfer", "pay_on_pickup"]),
   })
   .superRefine((data, ctx) => {
     if (data.fulfillmentType === "delivery") {
+      if (!data.deliveryState || !isNigerianStateId(data.deliveryState)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["deliveryState"],
+          message: "Choose the state you are delivering to.",
+        });
+      }
       if (!data.deliveryAddress || data.deliveryAddress.trim().length < 6) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

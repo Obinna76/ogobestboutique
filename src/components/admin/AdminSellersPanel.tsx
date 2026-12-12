@@ -125,6 +125,7 @@ export function AdminSellersPanel({ products = [] }: { products?: Product[] }) {
                       {seller.status}
                     </span>
                   </div>
+                  <p className="truncate text-xs text-[#4D4942]">{seller.email}</p>
                   <p className="truncate text-xs text-[#4D4942]">{seller.businessAddress}</p>
                   <p className="text-xs text-[#6E6A63]">
                     {productCount} {productCount === 1 ? "product" : "products"}

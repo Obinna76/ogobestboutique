@@ -31,6 +31,8 @@ export interface ProductVariant {
 
 export interface Product {
   id: string;
+  /** Nigerian state id the goods are sold from. Seller products copy the seller's state. */
+  state?: string;
   slug: string;
   name: string;
   description: string;
@@ -59,6 +61,8 @@ export type ProductReviewStatus = "pending" | "approved" | "rejected";
 
 export interface CartItem {
   productId: string;
+  /** Nigerian state id the item is sold from. Decides the same-state or other-state delivery fee. */
+  originState?: string;
   slug: string;
   name: string;
   imageUrl: string;
@@ -139,7 +143,10 @@ export interface Order {
   userId?: string;
   customer: OrderCustomer;
   fulfillmentType: FulfillmentType;
+  /** Legacy orders only (Enugu Metro / Interstate). */
   deliveryZone?: DeliveryZone;
+  /** Nigerian state id the order is delivered to. The fee comes from that state's collection centre. */
+  deliveryState?: string;
   deliveryAddress?: string;
   items: OrderItem[];
   subtotalKobo: number;
@@ -180,7 +187,11 @@ export type SellerDeliveryStatus =
   | "dispatched"
   | "out_for_delivery"
   | "delivered"
-  /** The seller missed the 48-hour deadline. Their items were cancelled. */
+  /** The seller has taken their items to a collection centre (seller marks this). */
+  | "at_collection_centre"
+  /** OgoBest has checked in the goods at the collection centre (admin marks this). */
+  | "collected"
+  /** The seller missed the delivery deadline. Their items were cancelled. */
   | "cancelled";
 
 export interface SellerDeliveryEvent {
@@ -264,6 +275,8 @@ export interface Seller {
   email: string;
   businessName: string;
   businessAddress: string;
+  /** Nigerian state id where the seller is based. Set at registration; only admin can change it. */
+  state?: string;
   bank: SellerBankAccount;
   shopFrontImage: ProductImage;
   status: SellerStatus;

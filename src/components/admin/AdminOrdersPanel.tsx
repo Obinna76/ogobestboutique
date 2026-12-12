@@ -289,10 +289,10 @@ export function AdminOrdersPanel({
               <div className="mt-1 flex items-center justify-between text-xs text-[#6E6A63]">
                 <span>
                   {order.fulfillmentType === "pickup"
-                    ? "Ogbete Pickup"
+                    ? "Pickup"
                     : order.deliveryZone === "interstate"
                       ? "Interstate"
-                      : "Enugu Delivery"}
+                      : "Delivery"}
                 </span>
                 <span className="font-semibold text-[#111111]">
                   {formatNaira(order.totalKobo)}

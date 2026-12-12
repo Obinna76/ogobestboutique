@@ -33,6 +33,7 @@ export async function createSellerApplication(input: {
     email: input.email,
     businessName: input.application.businessName,
     businessAddress: input.application.businessAddress,
+    state: input.application.state,
     bank: {
       bankCode: input.application.bankCode,
       bankName: input.application.bankName,
@@ -67,4 +68,27 @@ export async function setSellerStatus(sellerId: string, status: SellerStatus): P
   if (!snapshot.exists) return null;
   await ref.update({ status, updatedAt: new Date().toISOString() });
   return { ...(snapshot.data() as Omit<Seller, "id">), id: sellerId, status };
+}
+
+/**
+ * Admin changes a seller's state. Their products are sold from that state, so their
+ * product records are updated in the same change (Firestore batches of 450).
+ */
+export async function setSellerState(sellerId: string, state: string): Promise<Seller | null> {
+  const db = requireDb();
+  const ref = db.collection(SELLERS_COLLECTION).doc(sellerId);
+  const snapshot = await ref.get();
+  if (!snapshot.exists) return null;
+
+  const now = new Date().toISOString();
+  await ref.update({ state, updatedAt: now });
+
+  const products = await db.collection("products").where("sellerId", "==", sellerId).get();
+  for (let i = 0; i < products.docs.length; i += 450) {
+    const batch = db.batch();
+    products.docs.slice(i, i + 450).forEach((doc) => batch.update(doc.ref, { state, updatedAt: now }));
+    await batch.commit();
+  }
+
+  return { ...(snapshot.data() as Omit<Seller, "id">), id: sellerId, state };
 }

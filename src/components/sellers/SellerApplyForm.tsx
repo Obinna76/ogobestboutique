@@ -9,6 +9,7 @@ import {
   type PaystackBankOption,
 } from "@/lib/sellers/client";
 import { SELLER_AGREEMENT, SELLER_AGREEMENT_TITLE, SELLER_AGREEMENT_VERSION } from "@/lib/sellers/agreement";
+import { StateSelect } from "@/components/account/AuthModal";
 import { sellerApplicationSchema } from "@/lib/sellers/schema";
 import type { ProductImage, Seller } from "@/types/store";
 
@@ -19,6 +20,7 @@ const labelClass = "block text-xs font-semibold text-[#111111]";
 export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller) => void }) {
   const [businessName, setBusinessName] = useState("");
   const [businessAddress, setBusinessAddress] = useState("");
+  const [state, setState] = useState("");
   const [banks, setBanks] = useState<PaystackBankOption[]>([]);
   const [bankLoadError, setBankLoadError] = useState<string | null>(null);
   const [bankCode, setBankCode] = useState("");
@@ -57,11 +59,12 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
       return;
     }
     const bankName = banks.find((b) => b.code === bankCode)?.name ?? "";
-    const draft = { businessName, businessAddress, bankCode, bankName, accountNumber };
+    const draft = { businessName, businessAddress, state, bankCode, bankName, accountNumber };
     // Check the text fields before uploading anything.
     const check = sellerApplicationSchema.pick({
       businessName: true,
       businessAddress: true,
+      state: true,
       bankCode: true,
       bankName: true,
       accountNumber: true,
@@ -111,6 +114,14 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
         />
       </div>
 
+      <div>
+        <label className={labelClass}>State your business is in *</label>
+        <StateSelect value={state} onChange={setState} />
+        <p className="mt-1 text-[11px] text-[#6E6A63]">
+          Your products are sold from this state. You can&apos;t change it after you apply; contact admin if it needs to change.
+        </p>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={labelClass}>Bank *</label>
@@ -122,8 +133,9 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
             disabled={banks.length === 0}
           >
             <option value="">{banks.length === 0 ? "Loading banks…" : "Choose your bank"}</option>
-            {banks.map((bank) => (
-              <option key={bank.code} value={bank.code}>
+            {banks.map((bank, index) => (
+              // The bank list can repeat a code, so the position is part of the key.
+              <option key={`${bank.code}-${index}`} value={bank.code}>
                 {bank.name}
               </option>
             ))}

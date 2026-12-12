@@ -17,6 +17,8 @@ export interface UserProfile {
   name: string;
   email: string;
   phone: string;
+  /** Nigerian state id. Required before checkout. Empty for accounts that haven't chosen one yet. */
+  state: string;
 }
 
 // While a sign-up is in progress, the auth listener must not create a profile
@@ -46,7 +48,13 @@ export async function getProfile(uid: string): Promise<UserProfile | null> {
     name: typeof data.name === "string" ? data.name : "",
     email: typeof data.email === "string" ? data.email : "",
     phone: typeof data.phone === "string" ? data.phone : "",
+    state: typeof data.state === "string" ? data.state : "",
   };
+}
+
+/** Saves the customer's state (the shop filter and checkout use it). */
+export async function saveState(uid: string, state: string): Promise<void> {
+  await setDoc(profileRef(uid), { state, updatedAt: new Date().toISOString() }, { merge: true });
 }
 
 /** Creates a profile for accounts that have none yet (e.g. first Google sign-in). */
@@ -68,6 +76,7 @@ export async function ensureProfile(user: User): Promise<void> {
     name: user.displayName ?? "",
     email: user.email ?? "",
     phone: "",
+    state: "",
     createdAt: now,
     updatedAt: now,
   });
@@ -85,6 +94,7 @@ export async function signUpWithEmail(input: {
   name: string;
   email: string;
   phone: string;
+  state: string;
   password: string;
 }): Promise<User> {
   registering = true;
@@ -101,6 +111,7 @@ export async function signUpWithEmail(input: {
       name: input.name.trim(),
       email: input.email.trim(),
       phone: input.phone,
+      state: input.state,
       createdAt: now,
       updatedAt: now,
     });

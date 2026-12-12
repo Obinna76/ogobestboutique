@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Check, Save, ShieldAlert } from "lucide-react";
-import { koboToNaira, nairaToKobo } from "@/lib/utils/currency";
 import type { StoreSettings } from "@/types/store";
 
 interface AdminSettingsPanelProps {
@@ -14,12 +13,6 @@ export function AdminSettingsPanel({
   settings,
   onSaveSettings,
 }: AdminSettingsPanelProps) {
-  const [enuguFeeNaira, setEnuguFeeNaira] = useState(
-    String(koboToNaira(settings.enuguDeliveryFeeKobo)),
-  );
-  const [interstateFeeNaira, setInterstateFeeNaira] = useState(
-    String(koboToNaira(settings.interstateDeliveryFeeKobo)),
-  );
   const [bankName, setBankName] = useState(settings.bankTransfer.bankName);
   const [accountName, setAccountName] = useState(
     settings.bankTransfer.accountName,
@@ -36,10 +29,9 @@ export function AdminSettingsPanel({
   function handleSave(event: React.FormEvent) {
     event.preventDefault();
     onSaveSettings({
-      enuguDeliveryFeeKobo: nairaToKobo(Math.max(0, Number(enuguFeeNaira) || 0)),
-      interstateDeliveryFeeKobo: nairaToKobo(
-        Math.max(0, Number(interstateFeeNaira) || 0),
-      ),
+      // Delivery fees are set on the Delivery Fees tab; keep the stored values as they are.
+      enuguDeliveryFeeKobo: settings.enuguDeliveryFeeKobo,
+      interstateDeliveryFeeKobo: settings.interstateDeliveryFeeKobo,
       bankTransfer: {
         bankName: bankName.trim(),
         accountName: accountName.trim(),
@@ -62,32 +54,9 @@ export function AdminSettingsPanel({
           Delivery Fees &amp; Bank Transfer Config
         </h2>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-semibold text-[#111111]">
-              Enugu Metro Delivery (₦)
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={enuguFeeNaira}
-              onChange={(e) => setEnuguFeeNaira(e.target.value)}
-              className="mt-1.5 h-10 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-3 text-xs text-[#111111]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#111111]">
-              Interstate Delivery (₦)
-            </label>
-            <input
-              type="number"
-              min={0}
-              value={interstateFeeNaira}
-              onChange={(e) => setInterstateFeeNaira(e.target.value)}
-              className="mt-1.5 h-10 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-3 text-xs text-[#111111]"
-            />
-          </div>
-        </div>
+        <p className="text-xs text-[#6E6A63]">
+          Delivery fees are set on the Delivery Fees tab: a default for same-state and other-state orders, with optional per-state overrides.
+        </p>
 
         <div className="grid gap-4 border-t border-[#ECE8E1] pt-4 sm:grid-cols-3">
           <div>
@@ -144,7 +113,7 @@ export function AdminSettingsPanel({
             onChange={(e) => setIsOpen(e.target.checked)}
             className="h-4 w-4 rounded accent-[#111111]"
           />
-          Boutique is open for online orders &amp; Ogbete Market pickup
+          Boutique is open for online orders &amp; in-store pickup
         </label>
 
         <div className="flex items-center gap-3 pt-2">

@@ -25,7 +25,7 @@ export function CollectionBanner() {
             </h2>
             <p className="mt-3 max-w-sm text-xs leading-relaxed text-[#5D5952] sm:text-sm">
               Versatile boutique pieces that move with your lifestyle — ready
-              for Ogbete Market pickup or delivery across Nigeria.
+              for pickup or delivery across Nigeria.
             </p>
             <div className="mt-6">
               <Link

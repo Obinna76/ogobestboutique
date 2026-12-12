@@ -49,6 +49,15 @@ export async function fetchAdminSellers(): Promise<Seller[]> {
   return data.sellers;
 }
 
+/** Admin changes where a seller is based. Their products follow the change. */
+export async function setAdminSellerState(sellerId: string, state: string): Promise<Seller> {
+  const data = await authedFetch<{ seller: Seller }>(`/api/admin/sellers/${encodeURIComponent(sellerId)}/state`, {
+    method: "PATCH",
+    body: JSON.stringify({ state }),
+  });
+  return data.seller;
+}
+
 export async function setAdminSellerStatus(sellerId: string, status: SellerStatus): Promise<Seller> {
   const data = await authedFetch<{ seller: Seller }>(`/api/admin/sellers/${encodeURIComponent(sellerId)}`, {
     method: "PATCH",

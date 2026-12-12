@@ -123,6 +123,7 @@ function SubmittedDetails({ seller }: { seller: Seller }) {
   const rows: Array<[string, string]> = [
     ["Business name", seller.businessName],
     ["Business address", seller.businessAddress],
+    ["Email", seller.email],
     ["Bank", seller.bank.bankName],
     ["Account number", seller.bank.accountNumber],
     ["Account name", seller.bank.accountName],

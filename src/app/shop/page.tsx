@@ -9,7 +9,7 @@ export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Shop All Styles",
-  description: `Shop women's wear, men's wear, shoes, bags, and accessories from ${STORE_INFO.name} in Enugu.`,
+  description: `Shop women's wear, men's wear, shoes, bags, and accessories from ${STORE_INFO.name} across Nigeria.`,
 };
 
 function isValidCategory(value: string | undefined): value is CategorySlug {

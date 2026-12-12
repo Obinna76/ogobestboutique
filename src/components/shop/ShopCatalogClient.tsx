@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants/store";
+import { stateName } from "@/lib/constants/nigeria-states";
+import { useAccountStore } from "@/lib/store/account-store";
 import {
   filterAndSortProducts,
   getUniqueColors,
@@ -12,6 +14,9 @@ import {
 } from "@/lib/utils/catalog";
 import type { CategorySlug, Product } from "@/types/store";
 import { ProductCard } from "@/components/shop/ProductCard";
+import { StateSelectModal } from "@/components/shop/StateSelectModal";
+
+type StateMode = "all" | "mine" | "other";
 
 interface ShopCatalogClientProps {
   products: Product[];
@@ -35,6 +40,24 @@ export function ShopCatalogClient({
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sort, setSort] = useState<CatalogSortOption>(initialSort);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // State filter: every state by default. "My state" uses the signed-in customer's saved state.
+  const [stateMode, setStateMode] = useState<StateMode>("all");
+  const [otherStateId, setOtherStateId] = useState("");
+  const [stateModalOpen, setStateModalOpen] = useState(false);
+  const accountStatus = useAccountStore((s) => s.status);
+  const mySavedStateId = useAccountStore((s) => s.profile?.state ?? "");
+  const openAuth = useAccountStore((s) => s.openAuth);
+  const activeStateId =
+    stateMode === "mine" ? mySavedStateId || undefined : stateMode === "other" ? otherStateId || undefined : undefined;
+
+  function handleMyStateClick() {
+    if (accountStatus !== "signed_in") {
+      openAuth("login");
+      return;
+    }
+    setStateMode("mine");
+  }
 
   const activeCategoryMeta = CATEGORIES.find(
     (cat) => cat.slug === selectedCategory,
@@ -68,8 +91,9 @@ export function ShopCatalogClient({
         color: selectedColor || undefined,
         inStockOnly,
         sort,
+        stateId: activeStateId,
       }),
-    [products, selectedCategory, query, selectedSize, selectedColor, inStockOnly, sort],
+    [products, selectedCategory, query, selectedSize, selectedColor, inStockOnly, sort, activeStateId],
   );
 
   const hasActiveFilters =
@@ -77,9 +101,11 @@ export function ShopCatalogClient({
     query.trim() !== "" ||
     selectedSize !== "" ||
     selectedColor !== "" ||
-    inStockOnly;
+    inStockOnly ||
+    stateMode !== "all";
 
   function resetAllFilters() {
+    setStateMode("all");
     setSelectedCategory("all");
     setQuery("");
     setSelectedSize("");
@@ -123,7 +149,7 @@ export function ShopCatalogClient({
               <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#5D5952] sm:text-sm">
                 {activeCategoryMeta
                   ? activeCategoryMeta.description
-                  : "Browse curated women's wear, men's wear, shoes, bags, and accessories — available for Ogbete Market pickup or delivery across Nigeria."}
+                  : "Browse curated women's wear, men's wear, shoes, bags, and accessories — available for pickup or delivery or delivery across Nigeria."}
               </p>
             </div>
             <p className="text-xs font-medium text-[#6E6A63]">
@@ -170,6 +196,74 @@ export function ShopCatalogClient({
             );
           })}
         </div>
+
+        {/* State filter: All states (default), My state, Other state */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setStateMode("all")}
+            aria-pressed={stateMode === "all"}
+            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+              stateMode === "all"
+                ? "bg-[#111111] text-white"
+                : "border border-[#DED9D0] bg-surface text-[#111111] hover:border-[#111111]"
+            }`}
+          >
+            All states
+          </button>
+          <button
+            type="button"
+            onClick={handleMyStateClick}
+            aria-pressed={stateMode === "mine"}
+            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+              stateMode === "mine"
+                ? "bg-[#111111] text-white"
+                : "border border-[#DED9D0] bg-surface text-[#111111] hover:border-[#111111]"
+            }`}
+          >
+            My state
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStateMode("other");
+              setStateModalOpen(true);
+            }}
+            aria-pressed={stateMode === "other"}
+            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+              stateMode === "other"
+                ? "bg-[#111111] text-white"
+                : "border border-[#DED9D0] bg-surface text-[#111111] hover:border-[#111111]"
+            }`}
+          >
+            {stateMode === "other" && otherStateId ? `Other: ${stateName(otherStateId)}` : "Other state"}
+          </button>
+          <p className="text-[11px] text-[#6E6A63]">
+            {stateMode === "all" && "Showing products from every state."}
+            {stateMode === "mine" &&
+              (accountStatus !== "signed_in"
+                ? "Log in to see products from your state."
+                : mySavedStateId
+                  ? `Showing products sold from ${stateName(mySavedStateId)}.`
+                  : "Add your state in your account to use this filter.")}
+            {stateMode === "other" &&
+              (otherStateId ? `Showing products sold from ${stateName(otherStateId)}.` : "Choose a state.")}
+          </p>
+        </div>
+
+        {stateModalOpen && (
+          <StateSelectModal
+            selectedId={otherStateId}
+            onSelect={(id) => {
+              setOtherStateId(id);
+              setStateModalOpen(false);
+            }}
+            onClose={() => {
+              setStateModalOpen(false);
+              if (!otherStateId) setStateMode("all");
+            }}
+          />
+        )}
 
         {/* Search + Filter Toggle + Sort Bar */}
         <div className="mt-6 flex flex-col gap-3 border-b border-[#ECE8E1] pb-6 sm:flex-row sm:items-center sm:justify-between">

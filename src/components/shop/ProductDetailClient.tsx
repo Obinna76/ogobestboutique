@@ -18,10 +18,15 @@ import {
 } from "lucide-react";
 import { CATEGORIES, STORE_INFO } from "@/lib/constants/store";
 import { useCartStore } from "@/lib/store/cart-store";
+import { useAccountStore } from "@/lib/store/account-store";
+import { stateName } from "@/lib/constants/nigeria-states";
+import { FALLBACK_DEFAULTS } from "@/lib/collection/fees";
+import { previewDeliveryFeeKobo, useDeliveryTable } from "@/lib/collection/client";
 import {
   findVariant,
   getUniqueColors,
   getUniqueSizes,
+  productStateId,
 } from "@/lib/utils/catalog";
 import { formatNaira } from "@/lib/utils/currency";
 import { buildProductWhatsAppUrl } from "@/lib/utils/whatsapp";
@@ -38,6 +43,9 @@ export function ProductDetailClient({
   relatedProducts,
 }: ProductDetailClientProps) {
   const addItem = useCartStore((state) => state.addItem);
+  const savedStateId = useAccountStore((s) => s.profile?.state ?? "");
+  const deliveryTable = useDeliveryTable();
+  const productFeeKobo = previewDeliveryFeeKobo(deliveryTable, savedStateId, [productStateId(product)]);
 
   const uniqueColors = useMemo(
     () => getUniqueColors(product.variants),
@@ -139,6 +147,7 @@ export function ProductDetailClient({
       productId: product.id,
       slug: product.slug,
       name: product.name,
+      originState: productStateId(product),
       imageUrl: displayImage?.url || "/images/placeholder-product.svg",
       sku: activeVariant.sku,
       size: activeVariant.size,
@@ -515,7 +524,7 @@ export function ProductDetailClient({
                           In-Store Pickup
                         </p>
                         <p className="text-xs font-semibold text-[#111111]">
-                          Free · Ogbete Main Market
+                          Free · Alaba Market, Lagos (head office) or Ogbete Main Market, Enugu
                         </p>
                       </div>
                     </div>
@@ -523,10 +532,12 @@ export function ProductDetailClient({
                       <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
                       <div>
                         <p className="text-[11px] text-[#6E6A63]">
-                          Enugu Dispatch
+                          Delivery fee{savedStateId ? ` to ${stateName(savedStateId)}` : ""}
                         </p>
                         <p className="text-xs font-semibold text-[#111111]">
-                          Same / Next Business Day
+                          {productFeeKobo != null
+                            ? formatNaira(productFeeKobo)
+                            : `${formatNaira(FALLBACK_DEFAULTS.sameStateKobo)} same state · ${formatNaira(FALLBACK_DEFAULTS.otherStateKobo)} other states`}
                         </p>
                       </div>
                     </div>
@@ -534,10 +545,10 @@ export function ProductDetailClient({
                       <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
                       <div>
                         <p className="text-[11px] text-[#6E6A63]">
-                          Interstate Delivery
+                          Delivery to any Nigerian state
                         </p>
                         <p className="text-xs font-semibold text-[#111111]">
-                          2–4 Business Days
+                          {savedStateId ? "Timing confirmed at checkout" : "Choose your state at checkout"}
                         </p>
                       </div>
                     </div>

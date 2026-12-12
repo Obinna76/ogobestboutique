@@ -3,13 +3,13 @@ import { ShieldCheck, Store, Truck } from "lucide-react";
 const TRUST_ITEMS = [
   {
     icon: Truck,
-    title: "Enugu & Nationwide Delivery",
+    title: "Nationwide Delivery",
     subtitle: "Rider dispatch & interstate tracking",
   },
   {
     icon: Store,
     title: "In-Store Pickup Available",
-    subtitle: "Ogbete Market, Mon–Sat 8 AM–4 PM",
+    subtitle: "Mon–Sat 8 AM–4 PM",
   },
   {
     icon: ShieldCheck,

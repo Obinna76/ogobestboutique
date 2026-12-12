@@ -8,8 +8,10 @@ import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import type { Product } from "@/types/store";
 import { formatNaira } from "@/lib/utils/currency";
 import { formatCompactCount } from "@/lib/utils/format-count";
-import { getProductTotalStock, getUniqueColors } from "@/lib/utils/catalog";
+import { getProductTotalStock, getUniqueColors, productStateId } from "@/lib/utils/catalog";
 import { useAccountStore } from "@/lib/store/account-store";
+import { stateName } from "@/lib/constants/nigeria-states";
+import { previewDeliveryFeeKobo, useDeliveryTable } from "@/lib/collection/client";
 
 interface ProductCardProps {
   product: Product;
@@ -23,6 +25,9 @@ export function ProductCard({
   const liked = useAccountStore((s) => s.likedIds.includes(product.id));
   const serverLikeTotal = useAccountStore((s) => s.countOverrides[product.id]);
   const toggleLike = useAccountStore((s) => s.toggleLike);
+  const savedStateId = useAccountStore((s) => s.profile?.state ?? "");
+  const deliveryTable = useDeliveryTable();
+  const deliveryFeeKobo = previewDeliveryFeeKobo(deliveryTable, savedStateId, [productStateId(product)]);
   const baseLikeTotal = (product.likeBoost ?? 0) + (product.likeCount ?? 0);
   const likeTotal = serverLikeTotal ?? baseLikeTotal;
   const [likePulse, setLikePulse] = useState(false);
@@ -150,6 +155,11 @@ export function ProductCard({
             </span>
           )}
         </div>
+        {savedStateId && deliveryFeeKobo != null && (
+          <p className="mt-0.5 text-[11px] text-[#6E6A63]">
+            Delivery to {stateName(savedStateId)}: {formatNaira(deliveryFeeKobo)}
+          </p>
+        )}
 
         {uniqueColors.length > 0 && (
           <div className="mt-2 flex items-center gap-1.5">

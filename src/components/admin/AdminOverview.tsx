@@ -266,7 +266,7 @@ export function AdminOverview({
               {formatNaira(totalRevenueKobo)}
             </p>
             <p className="mt-1.5 text-xs font-semibold text-emerald-700">
-              {orders.length} total orders · Ogbete &amp; Online
+              {orders.length} total orders · Boutique &amp; Online
             </p>
 
             <div className="mt-6 flex flex-wrap items-center gap-1.5">

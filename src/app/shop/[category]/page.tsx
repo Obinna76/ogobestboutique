@@ -22,7 +22,7 @@ export async function generateMetadata({
   }
   return {
     title: match.name,
-    description: `${match.description} Available at ${STORE_INFO.name}, Enugu.`,
+    description: `${match.description} Available at ${STORE_INFO.name} across Nigeria.`,
   };
 }
 

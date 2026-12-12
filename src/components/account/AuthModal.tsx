@@ -8,11 +8,14 @@ import {
   logInWithEmail,
   logInWithGoogle,
   normalizeNigerianPhone,
+  saveState,
   savePhone,
   sendPasswordReset,
   signUpWithEmail,
 } from "@/lib/firebase/account";
 import { useAccountStore, type AuthView } from "@/lib/store/account-store";
+
+import { NIGERIAN_STATES } from "@/lib/constants/nigeria-states";
 
 const inputClass =
   "mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none";
@@ -140,6 +143,25 @@ function Divider() {
   );
 }
 
+/** Dropdown of the 36 states and the FCT. Used at sign-up and when a customer has no state yet. */
+export function StateSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return (
+    <select
+      required
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={inputClass}
+    >
+      <option value="">Select your state</option>
+      {NIGERIAN_STATES.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function Field({
   label,
   children,
@@ -245,6 +267,7 @@ function SignupView({
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [state, setState] = useState("");
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -258,12 +281,17 @@ function SignupView({
       setError("Enter a valid Nigerian phone number, e.g. 08012345678.");
       return;
     }
+    if (!state) {
+      setError("Choose the state you live in.");
+      return;
+    }
     setBusy(true);
     try {
       const user = await signUpWithEmail({
         name,
         email,
         phone: normalizedPhone,
+        state,
         password,
       });
       await onSuccess(user);
@@ -298,7 +326,10 @@ function SignupView({
             className={inputClass}
           />
         </Field>
-        <Field label="Email">
+        <Field label="State">
+          <StateSelect value={state} onChange={setState} />
+        </Field>
+  <Field label="Email">
           <input
             type="email"
             autoComplete="email"
@@ -405,6 +436,7 @@ function ResetView({ onBack }: { onBack: () => void }) {
 
 function PhoneView({ uid, onSaved }: { uid: string; onSaved: () => void }) {
   const [phone, setPhone] = useState("");
+  const [state, setState] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -416,9 +448,14 @@ function PhoneView({ uid, onSaved }: { uid: string; onSaved: () => void }) {
       setError("Enter a valid Nigerian phone number, e.g. 08012345678.");
       return;
     }
+    if (!state) {
+      setError("Choose the state you live in.");
+      return;
+    }
     setBusy(true);
     try {
       await savePhone(uid, normalized);
+      await saveState(uid, state);
       onSaved();
     } catch (caught) {
       setError(describeAuthError(caught));
@@ -443,12 +480,15 @@ function PhoneView({ uid, onSaved }: { uid: string; onSaved: () => void }) {
           className={inputClass}
         />
       </Field>
+      <Field label="State">
+        <StateSelect value={state} onChange={setState} />
+      </Field>
       <button
         type="submit"
         disabled={busy}
         className="h-11 w-full rounded-full bg-[#111111] text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] disabled:opacity-60"
       >
-        {busy ? "Saving…" : "Save Phone Number"}
+        {busy ? "Saving…" : "Save Details"}
       </button>
       <ErrorBox message={error} />
     </form>

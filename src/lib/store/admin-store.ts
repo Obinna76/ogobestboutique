@@ -58,7 +58,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   enuguDeliveryFeeKobo: nairaToKobo(2500),
   interstateDeliveryFeeKobo: nairaToKobo(5500),
   bankTransfer: DEFAULT_BANK_TRANSFER,
-  announcementBanner: "Free pickup at Ogbete Main Market, Enugu (Mon–Sat, 8 AM–4 PM)",
+  announcementBanner: "Free pickup at our Lagos head office or Enugu branch (Mon–Sat, 8 AM–4 PM)",
   isStoreOpen: true,
 };
 

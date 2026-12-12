@@ -16,7 +16,7 @@ import { STORE_INFO } from "@/lib/constants/store";
 import { buildWhatsAppUrl } from "@/lib/utils/whatsapp";
 
 export const metadata: Metadata = {
-  title: "Visit Us — Enugu Store",
+  title: "Visit Us — Lagos & Enugu",
   description: `Visit ${STORE_INFO.name} at ${STORE_INFO.address.full}. Open Monday to Saturday, 8:00 AM – 4:00 PM.`,
 };
 
@@ -25,7 +25,7 @@ export default function VisitUsPage() {
     "Hello OgoBest Boutique! I'd like directions or assistance with an order.",
   );
   const googleMapsUrl =
-    "https://www.google.com/maps/search/?api=1&query=Ogbete+Main+Market+Holy+Ghost+Park+Enugu+400102";
+    "https://www.google.com/maps/search/?api=1&query=Alaba+Market+Lagos+State";
 
   return (
     <main className="bg-surface">
@@ -173,7 +173,7 @@ export default function VisitUsPage() {
                     </p>
                     <p className="mt-0.5 text-xs text-[#5D5952]">
                       Reserve your exact size &amp; color online and pick up at
-                      Ogbete Main Market with zero delivery fee.
+                      our Lagos head office or Enugu branch with zero delivery fee.
                     </p>
                   </div>
                 </div>
@@ -181,11 +181,11 @@ export default function VisitUsPage() {
                   <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
                   <div>
                     <p className="text-xs font-bold text-[#111111]">
-                      Enugu &amp; Nationwide Delivery
+                      Nationwide Delivery
                     </p>
                     <p className="mt-0.5 text-xs text-[#5D5952]">
-                      Same-day/next-day Enugu rider dispatch and tracked
-                      interstate waybills across Nigeria.
+                      Tracked delivery and waybills to every state
+                      for every order across Nigeria.
                     </p>
                   </div>
                 </div>
@@ -219,8 +219,8 @@ export default function VisitUsPage() {
           <div className="overflow-hidden rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] lg:col-span-6">
             <div className="aspect-[4/3] w-full bg-[#ECE8E1]">
               <iframe
-                title="OgoBest Boutique location at Ogbete Main Market, Holy Ghost Park, Enugu"
-                src="https://www.google.com/maps?q=Ogbete+Main+Market,+Holy+Ghost+Park,+Enugu+400102&output=embed"
+                title="OgoBest Boutique head office at Alaba Market, Lagos"
+                src="https://www.google.com/maps?q=Alaba+Market,+Lagos+State&output=embed"
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
                 className="h-full w-full border-0"
@@ -228,11 +228,11 @@ export default function VisitUsPage() {
             </div>
             <div className="p-6">
               <p className="text-xs font-bold text-[#111111] uppercase">
-                Finding Us at Holy Ghost Park
+                Finding Our Stores
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-[#5D5952]">
-                Located at Ogbete Main Market near Holy Ghost Park, Enugu
-                400102. Call or message{" "}
+                Head office: Alaba Market, Lagos. Branch: Ogbete Main Market, Enugu
+                Call or message{" "}
                 <a
                   href={STORE_INFO.phoneHref}
                   className="font-semibold text-[#111111] underline"

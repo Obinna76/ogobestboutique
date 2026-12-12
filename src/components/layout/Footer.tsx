@@ -111,7 +111,7 @@ export function Footer() {
         </div>
 
         <div className="border-t border-[#E6E1D8] px-4 py-5 text-center text-xs text-ink-muted">
-          © {new Date().getFullYear()} {STORE_INFO.name}. Enugu, Nigeria.
+          © {new Date().getFullYear()} {STORE_INFO.name}. Lagos & Enugu, Nigeria.
         </div>
       </div>
     </footer>
