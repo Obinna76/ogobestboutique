@@ -2,6 +2,7 @@ import "server-only";
 import { SELLER_DELIVERY_STEPS } from "@/lib/sellers/delivery-steps";
 import { deadlineHoursFor, deliveryDeadlineFor } from "@/lib/sellers/delivery-deadline";
 import { isResolved } from "@/lib/sellers/order-completion";
+import { isReadyToPack } from "@/lib/sellers/order-readiness";
 import { getAdminDb } from "@/lib/firebase/admin";
 import type {
   Order,
@@ -34,7 +35,10 @@ export interface SellerOrderView {
   delivery: SellerDelivery;
   /** When this seller must deliver by. Set once the order is paid. */
   deliveryDeadline?: string;
+  /** False until OgoBest confirms payment. The seller may only start packing when this is true. */
+  readyToPack: boolean;
 }
+
 
 function requireDb() {
   const db = getAdminDb();
@@ -59,6 +63,7 @@ function toView(order: Order, sellerId: string, sellerState: string | undefined)
     deliveryDeadline: order.paidAt
       ? deliveryDeadlineFor(order.paidAt, deadlineHoursFor(sellerState, order.deliveryState))
       : undefined,
+    readyToPack: isReadyToPack(order),
   };
 }
 
@@ -96,6 +101,9 @@ export async function advanceSellerDelivery(
     const order = { ...(snapshot.data() as Omit<Order, "id">), id: snapshot.id } as Order;
     if (!order.sellerIds?.includes(sellerId)) throw new SellerOrderError("Order not found.", 404);
 
+    if (!isReadyToPack(order)) {
+      throw new SellerOrderError("Payment for this order has not been confirmed yet.", 409);
+    }
     const current = order.sellerDeliveries?.[sellerId]?.status ?? "awaiting_packing";
     if (current === "cancelled") throw new SellerOrderError("These items were cancelled for missing the deadline.", 409);
     // Once OgoBest has collected the goods, or the order is on an older flow, the seller can't move it.

@@ -1,0 +1,17 @@
+import { getClientAuth } from "@/lib/firebase/client";
+
+/** Sends an authenticated PATCH to an admin API route. Throws with the server's message on failure. */
+export async function patchAdmin(path: string, body: unknown): Promise<void> {
+  const user = getClientAuth().currentUser;
+  if (!user) throw new Error("Please log in first.");
+  const token = await user.getIdToken();
+  const response = await fetch(path, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const data = (await response.json().catch(() => ({}))) as { error?: string };
+  if (!response.ok) throw new Error(data.error ?? "Request failed.");
+}
+
+export const koboToNairaInput = (kobo: number) => String(kobo / 100);

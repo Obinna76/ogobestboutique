@@ -1,0 +1,92 @@
+import { isReadyToPack } from "@/lib/sellers/order-readiness";
+import type { Order, Seller } from "@/types/store";
+
+/** Where an outstanding order is, from the seller's side of the collection centre. */
+export type OutstandingStatus = "awaiting_payment" | "awaiting_packing" | "packed";
+
+/** An order the seller still has to bring to the collection centre (or that is waiting for payment). */
+export interface OutstandingOrder {
+  orderId: string;
+  orderCode: string;
+  sellerId: string;
+  sellerName: string;
+  sellerWhatsApp?: string;
+  status: OutstandingStatus;
+  items: string[];
+}
+
+/** Groups outstanding orders by the seller's state. Orders already handed in or cancelled are left out. */
+export function buildOutstandingByState(orders: Order[], sellers: Seller[]): Map<string, OutstandingOrder[]> {
+  const sellerById = new Map(sellers.map((s) => [s.id, s]));
+  const byState = new Map<string, OutstandingOrder[]>();
+
+  for (const order of orders) {
+    for (const sellerId of order.sellerIds ?? []) {
+      const seller = sellerById.get(sellerId);
+      if (!seller?.state) continue;
+
+      const current = order.sellerDeliveries?.[sellerId]?.status ?? "awaiting_packing";
+      let status: OutstandingStatus;
+      if (!isReadyToPack(order)) {
+        // Only online orders still waiting for money. Failed or refunded payments are not outstanding.
+        if (order.paymentStatus !== "pending" && order.paymentStatus !== "awaiting_transfer") continue;
+        status = "awaiting_payment";
+      } else if (current === "awaiting_packing" || current === "packed") {
+        status = current;
+      } else {
+        continue;
+      }
+
+      const entry: OutstandingOrder = {
+        orderId: order.id,
+        orderCode: order.orderCode,
+        sellerId,
+        sellerName: seller.businessName,
+        sellerWhatsApp: seller.whatsappNumber,
+        status,
+        items: order.items
+          .filter((i) => i.sellerId === sellerId)
+          .map((i) => `${i.name} (${i.size}, ${i.color}) × ${i.quantity}`),
+      };
+      byState.set(seller.state, [...(byState.get(seller.state) ?? []), entry]);
+    }
+  }
+
+  return byState;
+}
+
+/** One seller's goods at a collection centre that OgoBest has not yet confirmed. */
+export interface AwaitingGoods {
+  orderId: string;
+  orderCode: string;
+  sellerId: string;
+  sellerName: string;
+  items: string[];
+}
+
+/** Groups goods that sellers have brought to a centre, keyed by the seller's state. */
+export function buildAwaitingByState(orders: Order[], sellers: Seller[]): Map<string, AwaitingGoods[]> {
+  const sellerById = new Map(sellers.map((s) => [s.id, s]));
+  const byState = new Map<string, AwaitingGoods[]>();
+
+  for (const order of orders) {
+    for (const [sellerId, delivery] of Object.entries(order.sellerDeliveries ?? {})) {
+      if (delivery.status !== "at_collection_centre") continue;
+      const seller = sellerById.get(sellerId);
+      if (!seller?.state) continue;
+
+      const entry: AwaitingGoods = {
+        orderId: order.id,
+        orderCode: order.orderCode,
+        sellerId,
+        sellerName: seller.businessName,
+        items: order.items
+          .filter((i) => i.sellerId === sellerId)
+          .map((i) => `${i.name} (${i.size}, ${i.color}) × ${i.quantity}`),
+      };
+      byState.set(seller.state, [...(byState.get(seller.state) ?? []), entry]);
+    }
+  }
+
+  return byState;
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { STORE_INFO } from "@/lib/constants/store";
 import { AdminAuthGate } from "@/components/admin/AdminAuthGate";
 import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
@@ -11,7 +12,9 @@ export const metadata: Metadata = {
 export default function AdminPage() {
   return (
     <AdminAuthGate>
-      <AdminDashboardClient />
+      <Suspense fallback={null}>
+        <AdminDashboardClient />
+      </Suspense>
     </AdminAuthGate>
   );
 }

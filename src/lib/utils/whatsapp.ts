@@ -14,6 +14,28 @@ export function buildWhatsAppUrl(
 }
 
 /**
+ * Accepts 0803…, +234803… or 234803… and returns digits in international form (234…) for wa.me links,
+ * or null when the number is not a valid Nigerian mobile number.
+ */
+export function normalizeNigerianWhatsApp(input: string): string | null {
+  const digits = input.replace(/[\s()+-]/g, "");
+  const match = digits.match(/^(?:234|0)([789]\d{9})$/);
+  return match ? `234${match[1]}` : null;
+}
+
+/** WhatsApp chat with a seller, prefilled with the order they are being asked about. */
+export function buildSellerWhatsAppUrl(params: {
+  sellerWhatsApp: string;
+  sellerName: string;
+  orderCode: string;
+}): string | null {
+  const phone = normalizeNigerianWhatsApp(params.sellerWhatsApp);
+  if (!phone) return null;
+  const message = `Hello ${params.sellerName}, this is OgoBest Boutique about order ${params.orderCode}. Please bring your items to the collection centre.`;
+  return buildWhatsAppUrl(message, phone);
+}
+
+/**
  * Build a pre-filled WhatsApp inquiry link for a specific product & variant.
  */
 export function buildProductWhatsAppUrl(params: {

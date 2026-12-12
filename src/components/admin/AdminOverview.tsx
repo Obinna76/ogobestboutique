@@ -68,6 +68,10 @@ const CHANNEL_BADGE: Record<PaymentMethod, { label: string; style: string }> = {
     label: "Transfer",
     style: "bg-amber-50 text-amber-700 border-amber-200",
   },
+  pay_on_delivery: {
+    label: "On Delivery",
+    style: "bg-sky-50 text-sky-700 border-sky-200",
+  },
   pay_on_pickup: {
     label: "Pickup",
     style: "bg-[#F7F5F2] text-[#111111] border-[#DED9D0]",
@@ -113,7 +117,8 @@ export function AdminOverview({
         (o) =>
           o.paymentStatus === "awaiting_transfer" ||
           o.paymentStatus === "pending" ||
-          o.paymentStatus === "pay_on_pickup",
+          o.paymentStatus === "pay_on_pickup" ||
+          o.paymentStatus === "pay_on_delivery",
       ),
     [orders],
   );

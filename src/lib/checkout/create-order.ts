@@ -182,12 +182,18 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
               defaults,
             });
         const totalKobo = subtotalKobo + deliveryFeeKobo;
+        // Deliveries to another state must be paid online. Pay on Delivery is only for same-state deliveries.
+        if (!isPickup && !sameState && form.paymentMethod !== "paystack") {
+          throw new CheckoutError("Orders delivered to another state must be paid online with Paystack.", 400);
+        }
         const paymentStatus: PaymentStatus =
           form.paymentMethod === "paystack"
             ? "pending"
             : form.paymentMethod === "bank_transfer"
               ? "awaiting_transfer"
-              : "pay_on_pickup";
+              : form.paymentMethod === "pay_on_delivery"
+                ? "pay_on_delivery"
+                : "pay_on_pickup";
         const initialLocation = isPickup
           ? "OgoBest Boutique (Alaba Market, Lagos or Ogbete Main Market, Enugu)"
           : "Order received at OgoBest Boutique";
@@ -231,7 +237,9 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
                   ? "Awaiting bank transfer confirmation via WhatsApp."
                   : form.paymentMethod === "pay_on_pickup"
                     ? "Reserved for Pay on Pickup at the boutique."
-                    : "Order created; awaiting Paystack payment.",
+                    : form.paymentMethod === "pay_on_delivery"
+                      ? "Pay on Delivery: cash or transfer when the order is delivered."
+                      : "Order created; awaiting Paystack payment.",
               timestamp: now,
             },
           ],

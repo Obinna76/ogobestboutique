@@ -38,6 +38,18 @@ import {
 } from "@/lib/validation/checkout";
 import type { FulfillmentType, Order, PaymentMethod } from "@/types/store";
 
+/** Keeps the chosen payment option valid for the fulfilment type and whether the delivery is same-state. */
+function resolvePaymentMethod(
+  method: PaymentMethod,
+  fulfillmentType: FulfillmentType,
+  sameStateDelivery: boolean,
+): PaymentMethod {
+  if (fulfillmentType === "pickup") return method === "pay_on_delivery" ? "paystack" : method;
+  if (method === "pay_on_pickup") return "paystack";
+  if (!sameStateDelivery && method !== "paystack") return "paystack";
+  return method;
+}
+
 const emptySubscribe = () => () => {};
 function useIsClient(): boolean {
   return useSyncExternalStore(
@@ -82,6 +94,16 @@ export function CheckoutClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Same-state means every item is sold from the delivery state. Only then can the buyer pay on delivery.
+  const sameStateDelivery =
+    fulfillmentType === "delivery" &&
+    items.length > 0 &&
+    deliveryState !== "" &&
+    items.every((item) => item.originState !== undefined && item.originState === deliveryState);
+  // Deliveries to another state must be paid online, so the choice is forced back to Paystack.
+  const activePaymentMethod = resolvePaymentMethod(paymentMethod, fulfillmentType, sameStateDelivery);
+  const onlinePaymentOnly = fulfillmentType === "delivery" && !sameStateDelivery;
+
   // Same-state fee only when every item is sold from the delivery state. The server sets the final fee.
   const deliveryFeeKobo =
     fulfillmentType === "pickup"
@@ -122,7 +144,7 @@ export function CheckoutClient() {
       deliveryState,
       deliveryAddress,
       deliveryNote,
-      paymentMethod,
+      paymentMethod: activePaymentMethod,
     });
 
     if (!parsed.success) {
@@ -320,6 +342,18 @@ export function CheckoutClient() {
                   . Live Paystack popup &amp; webhook verification will activate
                   in Phase 6 once your Paystack keys are added to{" "}
                   <code>.env.local</code>.
+                </p>
+              </div>
+            )}
+
+            {submittedOrder.paymentMethod === "pay_on_delivery" && (
+              <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
+                <h2 className="font-sans text-lg font-bold text-[#111111]">Pay on Delivery</h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#5D5952] sm:text-sm">
+                  Your order <span className="font-mono font-bold text-[#111111]">{submittedOrder.orderCode}</span> is
+                  confirmed. Pay{" "}
+                  <span className="font-bold text-[#111111]">{formatNaira(submittedOrder.totalKobo)}</span> when it
+                  is delivered to you.
                 </p>
               </div>
             )}
@@ -783,7 +817,7 @@ export function CheckoutClient() {
                   type="button"
                   onClick={() => setPaymentMethod("paystack")}
                   className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
-                    paymentMethod === "paystack"
+                    activePaymentMethod === "paystack"
                       ? "border-[#111111] bg-[#F7F5F2]"
                       : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
                   }`}
@@ -808,11 +842,12 @@ export function CheckoutClient() {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("bank_transfer")}
+                  disabled={onlinePaymentOnly}
                   className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
-                    paymentMethod === "bank_transfer"
+                    activePaymentMethod === "bank_transfer"
                       ? "border-[#111111] bg-[#F7F5F2]"
                       : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
-                  }`}
+                  } disabled:cursor-not-allowed disabled:opacity-45`}
                 >
                   <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
                   <div className="flex-1">
@@ -820,8 +855,34 @@ export function CheckoutClient() {
                       Direct Bank Transfer + WhatsApp Proof
                     </span>
                     <p className="mt-1 text-xs text-[#6E6A63]">
-                      Reserve your items, transfer directly, and send receipt to{" "}
-                      {STORE_INFO.phoneDisplay}.
+                      {onlinePaymentOnly
+                        ? "Not available for deliveries to another state. Pay online with Paystack."
+                        : <>Reserve your items, transfer directly, and send receipt to{" "}
+                      {STORE_INFO.phoneDisplay}.</>}
+                    </p>
+                  </div>
+                </button>
+
+                {/* Pay on Delivery: same-state deliveries only */}
+                <button
+                  type="button"
+                  disabled={!sameStateDelivery}
+                  onClick={() => setPaymentMethod("pay_on_delivery")}
+                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
+                    activePaymentMethod === "pay_on_delivery"
+                      ? "border-[#111111] bg-[#F7F5F2]"
+                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                  } disabled:cursor-not-allowed disabled:opacity-45`}
+                >
+                  <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                  <div className="flex-1">
+                    <span className="text-xs font-bold text-[#111111] sm:text-sm">Pay on Delivery</span>
+                    <p className="mt-1 text-xs text-[#6E6A63]">
+                      {fulfillmentType !== "delivery"
+                        ? "Switch fulfillment above to Delivery to enable."
+                        : sameStateDelivery
+                          ? "Pay by cash or transfer when your order is delivered to you."
+                          : "Only available when every item is sold in the state you are delivering to."}
                     </p>
                   </div>
                 </button>
@@ -832,7 +893,7 @@ export function CheckoutClient() {
                   disabled={fulfillmentType !== "pickup"}
                   onClick={() => setPaymentMethod("pay_on_pickup")}
                   className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
-                    paymentMethod === "pay_on_pickup"
+                    activePaymentMethod === "pay_on_pickup"
                       ? "border-[#111111] bg-[#F7F5F2]"
                       : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
                   } disabled:cursor-not-allowed disabled:opacity-45`}

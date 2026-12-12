@@ -60,6 +60,10 @@ const PAYMENT_STATUS_BADGES: Record<
     label: "Awaiting Transfer",
     className: "bg-amber-50 text-amber-700 border-amber-200",
   },
+  pay_on_delivery: {
+    label: "Pay on Delivery",
+    className: "bg-sky-50 text-sky-700 border-sky-200",
+  },
   pay_on_pickup: {
     label: "Pay on Pickup",
     className: "bg-[#F7F5F2] text-[#111111] border-[#DED9D0]",

@@ -21,6 +21,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
   const [businessName, setBusinessName] = useState("");
   const [businessAddress, setBusinessAddress] = useState("");
   const [state, setState] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
   const [banks, setBanks] = useState<PaystackBankOption[]>([]);
   const [bankLoadError, setBankLoadError] = useState<string | null>(null);
   const [bankCode, setBankCode] = useState("");
@@ -59,12 +60,13 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
       return;
     }
     const bankName = banks.find((b) => b.code === bankCode)?.name ?? "";
-    const draft = { businessName, businessAddress, state, bankCode, bankName, accountNumber };
+    const draft = { businessName, businessAddress, state, whatsappNumber, bankCode, bankName, accountNumber };
     // Check the text fields before uploading anything.
     const check = sellerApplicationSchema.pick({
       businessName: true,
       businessAddress: true,
       state: true,
+      whatsappNumber: true,
       bankCode: true,
       bankName: true,
       accountNumber: true,
@@ -119,6 +121,22 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
         <StateSelect value={state} onChange={setState} />
         <p className="mt-1 text-[11px] text-[#6E6A63]">
           Your products are sold from this state. You can&apos;t change it after you apply; contact admin if it needs to change.
+        </p>
+      </div>
+
+      <div>
+        <label className={labelClass}>WhatsApp number *</label>
+        <input
+          type="tel"
+          inputMode="tel"
+          required
+          value={whatsappNumber}
+          onChange={(e) => setWhatsappNumber(e.target.value)}
+          placeholder="e.g. 08012345678"
+          className={inputClass}
+        />
+        <p className="mt-1 text-[11px] text-[#6E6A63]">
+          OgoBest contacts you on this number about collecting your orders.
         </p>
       </div>
 

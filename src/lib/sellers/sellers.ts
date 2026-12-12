@@ -34,6 +34,7 @@ export async function createSellerApplication(input: {
     businessName: input.application.businessName,
     businessAddress: input.application.businessAddress,
     state: input.application.state,
+    whatsappNumber: input.application.whatsappNumber,
     bank: {
       bankCode: input.application.bankCode,
       bankName: input.application.bankName,

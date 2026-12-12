@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -49,7 +49,11 @@ function useIsClient(): boolean {
 
 export function AdminDashboardClient() {
   const isClient = useIsClient();
-  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<AdminTab>(
+    requestedTab === "collection" || requestedTab === "sellers" || requestedTab === "orders" ? requestedTab : "overview",
+  );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const router = useRouter();
 

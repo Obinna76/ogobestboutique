@@ -21,7 +21,7 @@ export const checkoutFormSchema = z
     deliveryState: z.string().trim().optional().or(z.literal("")),
     deliveryAddress: z.string().trim().optional().or(z.literal("")),
     deliveryNote: z.string().trim().optional().or(z.literal("")),
-    paymentMethod: z.enum(["paystack", "bank_transfer", "pay_on_pickup"]),
+    paymentMethod: z.enum(["paystack", "bank_transfer", "pay_on_pickup", "pay_on_delivery"]),
   })
   .superRefine((data, ctx) => {
     if (data.fulfillmentType === "delivery") {
@@ -46,6 +46,14 @@ export const checkoutFormSchema = z
           message: "Pay on Pickup is only available for In-Store Pickup",
         });
       }
+    }
+
+    if (data.fulfillmentType === "pickup" && data.paymentMethod === "pay_on_delivery") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["paymentMethod"],
+        message: "Pay on Delivery is only available for delivery orders",
+      });
     }
 
     if (data.paymentMethod === "paystack" && (!data.email || !data.email.trim())) {

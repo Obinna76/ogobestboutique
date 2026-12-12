@@ -79,13 +79,14 @@ export type FulfillmentType = "delivery" | "pickup";
 
 export type DeliveryZone = "enugu_metro" | "interstate";
 
-export type PaymentMethod = "paystack" | "bank_transfer" | "pay_on_pickup";
+export type PaymentMethod = "paystack" | "bank_transfer" | "pay_on_pickup" | "pay_on_delivery";
 
 export type PaymentStatus =
   | "pending"
   | "awaiting_transfer"
   | "paid"
   | "pay_on_pickup"
+  | "pay_on_delivery"
   | "failed"
   | "refunded";
 
@@ -277,6 +278,8 @@ export interface Seller {
   businessAddress: string;
   /** Nigerian state id where the seller is based. Set at registration; only admin can change it. */
   state?: string;
+  /** WhatsApp number the seller can be reached on for collection. Set at registration. */
+  whatsappNumber?: string;
   bank: SellerBankAccount;
   shopFrontImage: ProductImage;
   status: SellerStatus;

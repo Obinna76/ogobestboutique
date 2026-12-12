@@ -252,7 +252,7 @@ function SellerOrderCard({
           <p className="text-xs text-[#6E6A63]">{new Date(order.createdAt).toLocaleString("en-NG")}</p>
         </div>
         <span className="rounded-full border border-[#DED9D0] bg-[#F7F5F2] px-3 py-1 text-xs font-semibold text-[#111111]">
-          {SELLER_DELIVERY_LABELS[current]}
+          {order.readyToPack ? SELLER_DELIVERY_LABELS[current] : "Awaiting payment confirmation"}
         </span>
       </div>
 
@@ -289,7 +289,11 @@ function SellerOrderCard({
         </ol>
       )}
 
-      {next ? (
+      {next && !order.readyToPack ? (
+        <p className="mt-4 text-xs font-semibold text-[#6E6A63]">
+          Packing starts once OgoBest confirms this customer&apos;s payment. You will see the packing button here then.
+        </p>
+      ) : next ? (
         <div className="mt-4 flex flex-wrap items-end gap-2">
           <input
             type="text"
