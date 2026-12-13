@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { fetchAdminSellers } from "@/lib/sellers/client";
 import type { CollectionCenterView, DeliveryTableView } from "@/lib/collection/centers";
 import { FALLBACK_DEFAULTS, type DeliveryDefaults } from "@/lib/collection/fees";
-import { buildAwaitingByState } from "@/lib/collection/awaiting";
+import { buildAwaitingByState, buildOutstandingByState } from "@/lib/collection/awaiting";
 import { koboToNairaInput, patchAdmin } from "@/lib/collection/admin-client";
 import type { Order, Seller } from "@/types/store";
 
@@ -38,6 +38,7 @@ export function AdminCollectionCentresPanel({ orders }: { orders: Order[] }) {
   }, []);
 
   const awaitingByState = useMemo(() => buildAwaitingByState(orders, sellers), [orders, sellers]);
+  const outstandingByState = useMemo(() => buildOutstandingByState(orders, sellers), [orders, sellers]);
 
   const visible = useMemo(
     () => centers.filter((c) => c.stateName.toLowerCase().includes(query.trim().toLowerCase())),
@@ -138,6 +139,7 @@ export function AdminCollectionCentresPanel({ orders }: { orders: Order[] }) {
       <div className="divide-y divide-[#ECE8E1] rounded-2xl border border-[#ECE8E1] bg-white">
         {visible.map((center) => {
           const awaitingCount = awaitingByState.get(center.stateId)?.length ?? 0;
+          const yetToSubmitCount = outstandingByState.get(center.stateId)?.length ?? 0;
           return (
             <Link
               key={center.stateId}
@@ -145,14 +147,25 @@ export function AdminCollectionCentresPanel({ orders }: { orders: Order[] }) {
               className="flex items-center gap-3 px-4 py-3 transition hover:bg-[#F7F5F2]"
             >
               <span className="flex-1 text-sm font-semibold text-[#111111]">{center.stateName}</span>
-              <span
-                className={
-                  awaitingCount > 0
-                    ? "rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700"
-                    : "text-[11px] text-[#6E6A63]"
-                }
-              >
-                {awaitingCount} awaiting
+              <span className="flex flex-wrap items-center justify-end gap-1.5">
+                <span
+                  className={
+                    awaitingCount > 0
+                      ? "rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700"
+                      : "rounded-full bg-[#F7F5F2] px-2.5 py-0.5 text-[11px] text-[#6E6A63]"
+                  }
+                >
+                  {awaitingCount} awaiting
+                </span>
+                <span
+                  className={
+                    yetToSubmitCount > 0
+                      ? "rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700"
+                      : "rounded-full bg-[#F7F5F2] px-2.5 py-0.5 text-[11px] text-[#6E6A63]"
+                  }
+                >
+                  {yetToSubmitCount} yet to submit
+                </span>
               </span>
               <ChevronRight className="h-4 w-4 text-[#6E6A63]" />
             </Link>
