@@ -182,9 +182,9 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
               defaults,
             });
         const totalKobo = subtotalKobo + deliveryFeeKobo;
-        // Deliveries to another state must be paid online. Pay on Delivery is only for same-state deliveries.
-        if (!isPickup && !sameState && form.paymentMethod !== "paystack") {
-          throw new CheckoutError("Orders delivered to another state must be paid online with Paystack.", 400);
+        // Pay on Delivery is only for same-state deliveries.
+        if (!isPickup && !sameState && form.paymentMethod === "pay_on_delivery") {
+          throw new CheckoutError("Pay on Delivery is only available when the order is delivered within its state.", 400);
         }
         const paymentStatus: PaymentStatus =
           form.paymentMethod === "paystack"

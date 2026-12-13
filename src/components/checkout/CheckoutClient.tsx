@@ -46,7 +46,8 @@ function resolvePaymentMethod(
 ): PaymentMethod {
   if (fulfillmentType === "pickup") return method === "pay_on_delivery" ? "paystack" : method;
   if (method === "pay_on_pickup") return "paystack";
-  if (!sameStateDelivery && method !== "paystack") return "paystack";
+  // Pay on Delivery is the only option that needs a same-state delivery.
+  if (method === "pay_on_delivery" && !sameStateDelivery) return "paystack";
   return method;
 }
 
@@ -101,9 +102,8 @@ export function CheckoutClient() {
     items.length > 0 &&
     deliveryState !== "" &&
     items.every((item) => item.originState !== undefined && item.originState === deliveryState);
-  // Deliveries to another state must be paid online, so the choice is forced back to Paystack.
+  // Pay on Delivery is forced back to Paystack for deliveries to another state.
   const activePaymentMethod = resolvePaymentMethod(paymentMethod, fulfillmentType, sameStateDelivery);
-  const onlinePaymentOnly = fulfillmentType === "delivery" && !sameStateDelivery;
 
   // Same-state fee only when every item is sold from the delivery state. The server sets the final fee.
   const deliveryFeeKobo =
@@ -843,7 +843,6 @@ export function CheckoutClient() {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("bank_transfer")}
-                  disabled={onlinePaymentOnly}
                   className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
                     activePaymentMethod === "bank_transfer"
                       ? "border-[#111111] bg-[#F7F5F2]"
@@ -856,10 +855,8 @@ export function CheckoutClient() {
                       Direct Bank Transfer + WhatsApp Proof
                     </span>
                     <p className="mt-1 text-xs text-[#6E6A63]">
-                      {onlinePaymentOnly
-                        ? "Not available for deliveries to another state. Pay online with Paystack."
-                        : <>Reserve your items, transfer directly, and send receipt to{" "}
-                      {STORE_INFO.phoneDisplay}.</>}
+                      Reserve your items, transfer directly, and send receipt to{" "}
+                      {STORE_INFO.phoneDisplay}.
                     </p>
                   </div>
                 </button>
