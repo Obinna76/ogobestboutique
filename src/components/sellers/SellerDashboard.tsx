@@ -27,6 +27,23 @@ export function SellerDashboard() {
   const [seller, setSeller] = useState<Seller | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>("products");
+  const [orders, setOrders] = useState<SellerOrderView[]>([]);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!seller || seller.status !== "approved") return;
+    let active = true;
+    fetchSellerOrders()
+      .then((list) => active && setOrders(list))
+      .catch((err: unknown) => active && setOrdersError(err instanceof Error ? err.message : "Could not load orders."))
+      .finally(() => active && setOrdersLoaded(true));
+    return () => {
+      active = false;
+    };
+  }, [seller]);
+
+  const waitingCount = countWaitingForSeller(orders);
 
   useEffect(() => {
     if (status !== "signed_in") return;
@@ -95,12 +112,30 @@ export function SellerDashboard() {
               }`}
             >
               {t}
+              {t === "orders" && waitingCount > 0 && (
+                <span
+                  aria-label={`${waitingCount} orders waiting`}
+                  className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
+                >
+                  {waitingCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
       </div>
 
-      {tab === "products" ? <SellerProductsTab /> : <SellerOrdersTab />}
+      {tab === "products" ? (
+        <SellerProductsTab />
+      ) : (
+        <SellerOrdersTab
+          orders={orders}
+          loaded={ordersLoaded}
+          error={ordersError}
+          onError={setOrdersError}
+          onOrderUpdated={(updated) => setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)))}
+        />
+      )}
     </Shell>
   );
 }
@@ -173,19 +208,20 @@ function SellerProductsTab() {
   );
 }
 
-function SellerOrdersTab() {
-  const [orders, setOrders] = useState<SellerOrderView[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetchSellerOrders()
-      .then(setOrders)
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load orders."))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <p className="text-sm text-[#6E6A63]">Loading orders…</p>;
+function SellerOrdersTab({
+  orders,
+  loaded,
+  error,
+  onError,
+  onOrderUpdated,
+}: {
+  orders: SellerOrderView[];
+  loaded: boolean;
+  error: string | null;
+  onError: (message: string | null) => void;
+  onOrderUpdated: (order: SellerOrderView) => void;
+}) {
+  if (!loaded) return <p className="text-sm text-[#6E6A63]">Loading orders…</p>;
   if (orders.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-[#DED9D0] p-6 text-center text-sm text-[#6E6A63]">
@@ -202,15 +238,18 @@ function SellerOrdersTab() {
         </p>
       )}
       {orders.map((order) => (
-        <SellerOrderCard
-          key={order.id}
-          order={order}
-          onUpdated={(updated) => setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)))}
-          onError={setError}
-        />
+        <SellerOrderCard key={order.id} order={order} onUpdated={onOrderUpdated} onError={onError} />
       ))}
     </div>
   );
+}
+
+/** Orders the seller can act on now: payment confirmed and a next packing or handover step is open. */
+function countWaitingForSeller(orders: SellerOrderView[]): number {
+  return orders.filter((order) => {
+    const index = SELLER_DELIVERY_STEPS.indexOf(order.delivery.status);
+    return order.readyToPack && index !== -1 && index < SELLER_DELIVERY_STEPS.length - 1;
+  }).length;
 }
 
 function SellerOrderCard({
