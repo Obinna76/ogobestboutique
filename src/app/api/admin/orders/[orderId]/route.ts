@@ -52,10 +52,23 @@ const PAYMENT_STATUSES = [
   "refunded",
 ] as const;
 
+const carrierSchema = z
+  .object({
+    riderName: z.string().trim().max(100).optional(),
+    riderPhone: z.string().trim().max(30).optional(),
+    courierName: z.string().trim().max(100).optional(),
+    waybillNumber: z.string().trim().max(100).optional(),
+  });
+
 const updateSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("payment"),
     paymentStatus: z.enum(PAYMENT_STATUSES),
+  }),
+  z.object({
+    type: z.literal("handed_to_transport"),
+    carrierInfo: carrierSchema,
+    inTransitLocation: z.string().trim().min(1, "Enter where the goods are now.").max(200),
   }),
   z.object({
     type: z.literal("checkpoint"),

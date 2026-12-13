@@ -212,6 +212,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
           }),
           fulfillmentType: form.fulfillmentType,
           deliveryState: isPickup ? undefined : form.deliveryState,
+          sameStateDelivery: isPickup ? undefined : sameState,
           deliveryAddress: isPickup
             ? undefined
             : [form.deliveryAddress, form.deliveryNote].filter(Boolean).join(" — "),

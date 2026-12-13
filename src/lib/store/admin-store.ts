@@ -50,6 +50,7 @@ interface AdminStoreState {
     estimatedDelivery?: string;
     carrierInfo?: CarrierInfo;
   }) => void;
+  handToTransport: (params: { orderId: string; carrierInfo: CarrierInfo; inTransitLocation: string }) => void;
 }
 
 export const DEFAULT_SETTINGS: StoreSettings = {
@@ -140,6 +141,10 @@ export const useAdminStore = create<AdminStoreState>()((set, get) => {
 
     updatePaymentStatus: (orderId, paymentStatus) => {
       sendOrderUpdate(orderId, { type: "payment", paymentStatus }).catch(report);
+    },
+
+    handToTransport: ({ orderId, carrierInfo, inTransitLocation }) => {
+      sendOrderUpdate(orderId, { type: "handed_to_transport", carrierInfo, inTransitLocation }).catch(report);
     },
 
     pushTrackingCheckpoint: ({ orderId, status, location, note, estimatedDelivery, carrierInfo }) => {

@@ -11,6 +11,11 @@ import {
 } from "lucide-react";
 import { TRACKING_STAGE_LABELS } from "@/lib/constants/store";
 import { formatTrackingDate } from "@/lib/tracking/tracking-service";
+import {
+  defaultLocationFor,
+  isSameStateOrder,
+  nextStageFor,
+} from "@/lib/tracking/stage-path";
 import { formatNaira } from "@/lib/utils/currency";
 import type {
   CarrierInfo,
@@ -29,6 +34,11 @@ interface AdminOrderTrackingProps {
     note?: string;
     estimatedDelivery?: string;
     carrierInfo?: CarrierInfo;
+  }) => void;
+  onHandToTransport: (params: {
+    orderId: string;
+    carrierInfo: CarrierInfo;
+    inTransitLocation: string;
   }) => void;
 }
 
@@ -53,15 +63,20 @@ const TRACKING_OPTIONS: TrackingStatus[] = [
   "cancelled",
 ];
 
-/** Live tracking and payment editor for one order. Mounted per order (keyed by id). */
+/** Live tracking and payment editor for one order. Mounted per order and stage (keyed), so it re-reads after automatic steps. */
 export function AdminOrderTracking({
   order,
   onUpdatePaymentStatus,
   onPushTrackingUpdate,
+  onHandToTransport,
 }: AdminOrderTrackingProps) {
-  const [nextStatus, setNextStatus] = useState<TrackingStatus>(order.trackingStatus);
+  // The stage the admin is expected to reach next. Pre-filled so the admin only adds details.
+  const expectedStage = nextStageFor(order);
+  const [nextStatus, setNextStatus] = useState<TrackingStatus>(expectedStage ?? order.trackingStatus);
   const [nextLocation, setNextLocation] = useState<string>(
-    order.currentLocation ?? LOCATION_PRESETS[0],
+    expectedStage
+      ? defaultLocationFor(expectedStage, order) || LOCATION_PRESETS[0]
+      : (order.currentLocation ?? LOCATION_PRESETS[0]),
   );
   const [nextNote, setNextNote] = useState("");
   const [nextEta, setNextEta] = useState(order.estimatedDelivery ?? "");
@@ -69,7 +84,17 @@ export function AdminOrderTracking({
   const [riderPhone, setRiderPhone] = useState(order.carrierInfo?.riderPhone ?? "");
   const [courierName, setCourierName] = useState(order.carrierInfo?.courierName ?? "");
   const [waybillNumber, setWaybillNumber] = useState(order.carrierInfo?.waybillNumber ?? "");
+  const [inTransitLocation, setInTransitLocation] = useState(defaultLocationFor("in_transit", order));
   const [savedNotice, setSavedNotice] = useState(false);
+  const [handoverError, setHandoverError] = useState<string | null>(null);
+
+  const showHandover = !isSameStateOrder(order) && order.trackingStatus === "packed";
+
+  function handleStageChange(status: TrackingStatus) {
+    setNextStatus(status);
+    const suggested = defaultLocationFor(status, order);
+    if (suggested) setNextLocation(suggested);
+  }
 
   function handlePushUpdate(event: React.FormEvent) {
     event.preventDefault();
@@ -91,6 +116,24 @@ export function AdminOrderTracking({
     setNextNote("");
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2500);
+  }
+
+  function handleHandover() {
+    if (!inTransitLocation.trim()) {
+      setHandoverError("Enter where the goods are now.");
+      return;
+    }
+    setHandoverError(null);
+    onHandToTransport({
+      orderId: order.id,
+      carrierInfo: {
+        riderName: riderName.trim() || undefined,
+        riderPhone: riderPhone.trim() || undefined,
+        courierName: courierName.trim() || undefined,
+        waybillNumber: waybillNumber.trim() || undefined,
+      },
+      inTransitLocation: inTransitLocation.trim(),
+    });
   }
 
   return (
@@ -116,6 +159,7 @@ export function AdminOrderTracking({
           </p>
           <p className="mt-1 text-xs text-[#6E6A63]">
             Current stage: {TRACKING_STAGE_LABELS[order.trackingStatus]}
+            {expectedStage && <> · Next: {TRACKING_STAGE_LABELS[expectedStage]}</>}
           </p>
         </div>
 
@@ -133,6 +177,38 @@ export function AdminOrderTracking({
         </div>
       </div>
 
+      {showHandover && (
+        <div className="mt-5 space-y-3 rounded-xl border border-[#ECE8E1] bg-[#F7F5F2] p-4">
+          <p className="text-xs font-bold text-[#111111]">Handed to transport</p>
+          <p className="text-[11px] text-[#5D5952]">
+            Packed and ready to leave the boutique for another state. Add the transport
+            details, then confirm. This records Dispatched and In Transit for the customer.
+          </p>
+          <div>
+            <label className="block text-[11px] font-semibold text-[#6E6A63]">Where the goods are now</label>
+            <input
+              type="text"
+              value={inTransitLocation}
+              onChange={(e) => setInTransitLocation(e.target.value)}
+              className="mt-1 h-9 w-full rounded-lg border border-[#DED9D0] bg-white px-3 text-xs text-[#111111]"
+            />
+          </div>
+          {handoverError && (
+            <p role="alert" className="text-xs text-red-700">
+              {handoverError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleHandover}
+            className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#2A2A2A]"
+          >
+            <Truck className="h-3.5 w-3.5" />
+            Handed to transport
+          </button>
+        </div>
+      )}
+
       {/* Push Live Delivery / Location Update Form */}
       <form onSubmit={handlePushUpdate} className="mt-5 space-y-4">
         <div className="flex items-center gap-2">
@@ -149,7 +225,7 @@ export function AdminOrderTracking({
             </label>
             <select
               value={nextStatus}
-              onChange={(e) => setNextStatus(e.target.value as TrackingStatus)}
+              onChange={(e) => handleStageChange(e.target.value as TrackingStatus)}
               className="mt-1.5 h-10 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-3 text-xs font-semibold text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
             >
               {TRACKING_OPTIONS.map((status) => (
@@ -295,7 +371,14 @@ export function AdminOrderTracking({
               className="flex items-start justify-between gap-2 rounded-xl bg-[#F7F5F2] px-3.5 py-2.5"
             >
               <div>
-                <p className="font-semibold text-[#111111]">{ev.title}</p>
+                <p className="font-semibold text-[#111111]">
+                  {ev.title}
+                  {ev.automatic && (
+                    <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-[#6E6A63] uppercase">
+                      Automatic
+                    </span>
+                  )}
+                </p>
                 <p className="text-[#5D5952]">{ev.location}</p>
               </div>
               <span className="shrink-0 text-[11px] text-[#6E6A63]">

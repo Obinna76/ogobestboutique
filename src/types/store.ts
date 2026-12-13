@@ -107,6 +107,8 @@ export interface TrackingEvent {
   title: string;
   location: string;
   note?: string;
+  /** True when the stage was reached by a system step (payment, packing, hand-over) rather than typed by the admin. */
+  automatic?: boolean;
   timestamp: string;
 }
 
@@ -148,6 +150,8 @@ export interface Order {
   deliveryZone?: DeliveryZone;
   /** Nigerian state id the order is delivered to. The fee comes from that state's collection centre. */
   deliveryState?: string;
+  /** True when every item is sold from the delivery state. Decides the delivery path and payment options. */
+  sameStateDelivery?: boolean;
   deliveryAddress?: string;
   items: OrderItem[];
   subtotalKobo: number;

@@ -1,6 +1,8 @@
 import "server-only";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { isResolved } from "@/lib/sellers/order-completion";
+import { applyStage } from "@/lib/tracking/apply-stage";
+import { IN_TRANSIT_SAME_STATE_LOCATION, isSameStateOrder } from "@/lib/tracking/stage-path";
 import type { Order, SellerDelivery } from "@/types/store";
 
 export class CollectionError extends Error {
@@ -15,6 +17,8 @@ export class CollectionError extends Error {
 /**
  * Admin confirms that a seller's goods are checked in at the collection centre.
  * Only goods the seller has marked "delivered to collection centre" can be collected.
+ * When every seller's goods are in, the order moves to "packed" automatically;
+ * same-state orders then move on to "in transit" straight away.
  */
 export async function markSellerCollected(orderId: string, sellerId: string): Promise<void> {
   const db = getAdminDb();
@@ -41,9 +45,27 @@ export async function markSellerCollected(orderId: string, sellerId: string): Pr
     const deliveries = { ...order.sellerDeliveries, [sellerId]: delivery };
     const allResolved = order.sellerIds.every((id) => isResolved(deliveries[id]?.status));
 
+    let advanced: Order = { ...order, sellerDeliveries: deliveries };
+    const withDeliveries = advanced;
+    if (allResolved) {
+      advanced = applyStage(advanced, "packed", "Packed at OgoBest Boutique", now);
+      if (isSameStateOrder(order)) {
+        advanced = applyStage(advanced, "in_transit", IN_TRANSIT_SAME_STATE_LOCATION, now);
+      }
+    }
+    const trackingChanged = advanced !== withDeliveries;
+
     tx.update(ref, {
       [`sellerDeliveries.${sellerId}`]: delivery,
       ...(allResolved && !order.deliveredAt ? { deliveredAt: now } : {}),
+      ...(trackingChanged
+        ? {
+            trackingStatus: advanced.trackingStatus,
+            currentLocation: advanced.currentLocation,
+            trackingHistory: advanced.trackingHistory,
+            updatedAt: advanced.updatedAt,
+          }
+        : {}),
     });
   });
 }

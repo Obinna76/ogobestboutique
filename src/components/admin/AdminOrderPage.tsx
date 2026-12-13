@@ -15,6 +15,7 @@ export function AdminOrderPage() {
   const orders = useAdminStore((state) => state.orders);
   const updatePaymentStatus = useAdminStore((state) => state.updatePaymentStatus);
   const pushTrackingCheckpoint = useAdminStore((state) => state.pushTrackingCheckpoint);
+  const handToTransport = useAdminStore((state) => state.handToTransport);
 
   useEffect(() => useAdminStore.getState().startSync(), []);
 
@@ -44,10 +45,11 @@ export function AdminOrderPage() {
 
       {order && (
         <AdminOrderTracking
-          key={order.id}
+          key={`${order.id}:${order.trackingStatus}:${order.paymentStatus}`}
           order={order}
           onUpdatePaymentStatus={updatePaymentStatus}
           onPushTrackingUpdate={pushTrackingCheckpoint}
+          onHandToTransport={handToTransport}
         />
       )}
     </main>
