@@ -17,7 +17,6 @@ import {
   Package,
   ShieldCheck,
   ShoppingBag,
-  Store,
   Truck,
 } from "lucide-react";
 import { getClientAuth } from "@/lib/firebase/client";
@@ -533,8 +532,7 @@ export function CheckoutClient() {
             Checkout
           </h1>
           <p className="mt-1.5 text-xs text-[#5D5952] sm:text-sm">
-            Complete your order for delivery to any state or free pickup at
-            our Lagos head office or Enugu branch.
+            Complete your order for delivery to any state.
           </p>
         </div>
       </section>
@@ -641,7 +639,7 @@ export function CheckoutClient() {
             {/* 2. Fulfillment Method Card */}
             <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
               <h2 className="font-sans text-base font-bold text-[#111111]">
-                2. Delivery or In-Store Pickup
+                2. Delivery Address
               </h2>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -665,6 +663,7 @@ export function CheckoutClient() {
                   </div>
                 </button>
 
+                {/* Hidden: In-Store Pickup option. Restore to show it at checkout.
                 <button
                   type="button"
                   onClick={() => handleFulfillmentChange("pickup")}
@@ -684,6 +683,7 @@ export function CheckoutClient() {
                     </p>
                   </div>
                 </button>
+                */}
               </div>
 
               {fulfillmentType === "delivery" ? (
@@ -861,7 +861,7 @@ export function CheckoutClient() {
                   </div>
                 </button>
 
-                {/* Pay on Delivery: same-state deliveries only */}
+              {/* Hidden: Pay on Delivery and Pay on Pickup. Restore to show these options at checkout.
                 <button
                   type="button"
                   disabled={!sameStateDelivery}
@@ -885,7 +885,6 @@ export function CheckoutClient() {
                   </div>
                 </button>
 
-                {/* Pay on Pickup */}
                 <button
                   type="button"
                   disabled={fulfillmentType !== "pickup"}
@@ -908,6 +907,7 @@ export function CheckoutClient() {
                     </p>
                   </div>
                 </button>
+              */}
               </div>
 
               {fieldErrors.paymentMethod && (
