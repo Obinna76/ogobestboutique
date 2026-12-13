@@ -30,6 +30,7 @@ import { useAdminStore } from "@/lib/store/admin-store";
 import { formatNaira } from "@/lib/utils/currency";
 import { AdminOverview } from "@/components/admin/AdminOverview";
 import { AdminOrdersPanel } from "@/components/admin/AdminOrdersPanel";
+import { AdminConfirmPaymentPanel, isAwaitingPayment } from "@/components/admin/AdminConfirmPaymentPanel";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
 import { saveProductReview } from "@/lib/data/admin-sync";
 import { AdminSellersPanel } from "@/components/admin/AdminSellersPanel";
@@ -37,7 +38,7 @@ import { AdminCollectionCentresPanel } from "@/components/admin/AdminCollectionC
 import { AdminRefundsPanel } from "@/components/admin/AdminRefundsPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
 
-type AdminTab = "overview" | "orders" | "products" | "sellers" | "collection" | "customers" | "settings";
+type AdminTab = "overview" | "orders" | "confirm_payment" | "products" | "sellers" | "collection" | "customers" | "settings";
 
 const emptySubscribe = () => () => {};
 function useIsClient(): boolean {
@@ -88,6 +89,9 @@ export function AdminDashboardClient() {
       ).length,
     [orders],
   );
+
+  // Orders waiting for payment to be confirmed by the admin.
+  const awaitingPaymentCount = useMemo(() => orders.filter(isAwaitingPayment).length, [orders]);
 
   // Seller goods brought to a collection centre and waiting for OgoBest to confirm collection.
   const collectionWaitingCount = useMemo(
@@ -166,6 +170,12 @@ export function AdminDashboardClient() {
       label: "Orders & Tracking",
       icon: ShoppingCart,
       badge: pendingOrdersCount,
+    },
+    {
+      id: "confirm_payment",
+      label: "Confirm Payment",
+      icon: CreditCard,
+      badge: awaitingPaymentCount,
     },
     {
       id: "products",
@@ -434,6 +444,8 @@ export function AdminDashboardClient() {
                 onClearAllOrders={clearAllOrders}
               />
             )}
+
+            {activeTab === "confirm_payment" && <AdminConfirmPaymentPanel orders={orders} />}
 
             {activeTab === "products" && (
               <AdminProductsPanel
