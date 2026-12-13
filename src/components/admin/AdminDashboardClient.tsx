@@ -88,6 +88,17 @@ export function AdminDashboardClient() {
     [orders],
   );
 
+  // Seller goods brought to a collection centre and waiting for OgoBest to confirm collection.
+  const collectionWaitingCount = useMemo(
+    () =>
+      orders.reduce(
+        (sum, o) =>
+          sum + Object.values(o.sellerDeliveries ?? {}).filter((d) => d.status === "at_collection_centre").length,
+        0,
+      ),
+    [orders],
+  );
+
   // Aggregate unique customers from orders
   const customers = useMemo(() => {
     const map = new Map<
@@ -158,7 +169,7 @@ export function AdminDashboardClient() {
       badge: products.filter((p) => p.reviewStatus === "pending").length,
     },
     { id: "sellers", label: "Sellers", icon: Store },
-    { id: "collection", label: "Collection Centres", icon: MapPin },
+    { id: "collection", label: "Collection Centres", icon: MapPin, badge: collectionWaitingCount },
     { id: "customers", label: "Customers", icon: Users },
     { id: "settings", label: "Settings", icon: Settings },
   ];
