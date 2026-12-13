@@ -156,18 +156,18 @@ export function AdminCollectionCentresPanel({ orders }: { orders: Order[] }) {
               className="flex items-center gap-3 px-4 py-3 transition hover:bg-[#F7F5F2]"
             >
               <span className="flex-1 text-sm font-semibold text-[#111111]">{center.stateName}</span>
-              <span className="flex flex-wrap items-center justify-end gap-3 text-[11px] text-[#6E6A63]">
-                <span className="flex items-center gap-1.5">
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
-                    {awaitingCount}
-                  </span>
-                  awaiting
+              <span className="flex items-center gap-1">
+                <span
+                  aria-label={`${awaitingCount} awaiting`}
+                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white"
+                >
+                  {awaitingCount}
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950">
-                    {yetToSubmitCount}
-                  </span>
-                  yet to submit
+                <span
+                  aria-label={`${yetToSubmitCount} yet to submit`}
+                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950"
+                >
+                  {yetToSubmitCount}
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 text-[#6E6A63]" />
