@@ -23,7 +23,7 @@ import {
 import { getClientAuth } from "@/lib/firebase/client";
 import { useAccountStore } from "@/lib/store/account-store";
 import { STORE_INFO } from "@/lib/constants/store";
-import { DEFAULT_BANK_TRANSFER } from "@/lib/constants/checkout";
+import { useBankTransferDetails } from "@/lib/data/bank-transfer-client";
 import { NIGERIAN_STATES, stateName } from "@/lib/constants/nigeria-states";
 import { previewDeliveryFeeKobo, useDeliveryTable } from "@/lib/collection/client";
 import {
@@ -82,6 +82,7 @@ export function CheckoutClient() {
   // Delivery state: starts from the customer's saved state, which they can change for this order.
   const [chosenState, setChosenState] = useState("");
   const deliveryTable = useDeliveryTable();
+  const bankDetails = useBankTransferDetails();
   const deliveryState = chosenState || accountProfile?.state || "";
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryNote, setDeliveryNote] = useState("");
@@ -282,7 +283,7 @@ export function CheckoutClient() {
                   <div>
                     <p className="text-[11px] text-[#6E6A63] uppercase">Bank</p>
                     <p className="mt-0.5 text-xs font-semibold text-[#111111]">
-                      {DEFAULT_BANK_TRANSFER.bankName}
+                      {bankDetails.bankName}
                     </p>
                   </div>
                   <div>
@@ -290,7 +291,7 @@ export function CheckoutClient() {
                       Account Name
                     </p>
                     <p className="mt-0.5 text-xs font-semibold text-[#111111]">
-                      {DEFAULT_BANK_TRANSFER.accountName}
+                      {bankDetails.accountName}
                     </p>
                   </div>
                   <div className="flex items-center justify-between sm:block">
@@ -299,14 +300,14 @@ export function CheckoutClient() {
                         Account Number
                       </p>
                       <p className="mt-0.5 font-mono text-sm font-bold text-[#111111]">
-                        {DEFAULT_BANK_TRANSFER.accountNumber}
+                        {bankDetails.accountNumber}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() =>
                         handleCopy(
-                          DEFAULT_BANK_TRANSFER.accountNumber,
+                          bankDetails.accountNumber,
                           "acct",
                         )
                       }

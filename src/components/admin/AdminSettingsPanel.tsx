@@ -127,7 +127,7 @@ export function AdminSettingsPanel({
           {saved && (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
               <Check className="h-3.5 w-3.5" />
-              Saved locally (Firestore sync in Phase 5)
+              Saved
             </span>
           )}
         </div>
