@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signOut } from "firebase/auth";
+import { countOutstandingOrders } from "@/lib/collection/awaiting";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -99,6 +100,9 @@ export function AdminDashboardClient() {
     [orders],
   );
 
+  // Seller orders still to be brought to a centre or paid for: shown yellow beside the red awaiting count.
+  const yetToSubmitCount = useMemo(() => countOutstandingOrders(orders), [orders]);
+
   // Aggregate unique customers from orders
   const customers = useMemo(() => {
     const map = new Map<
@@ -154,6 +158,7 @@ export function AdminDashboardClient() {
     label: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
+    secondaryBadge?: number;
   }> = [
     { id: "overview", label: "Overview", icon: LayoutGrid },
     {
@@ -169,7 +174,13 @@ export function AdminDashboardClient() {
       badge: products.filter((p) => p.reviewStatus === "pending").length,
     },
     { id: "sellers", label: "Sellers", icon: Store },
-    { id: "collection", label: "Collection Centres", icon: MapPin, badge: collectionWaitingCount },
+    {
+      id: "collection",
+      label: "Collection Centres",
+      icon: MapPin,
+      badge: collectionWaitingCount,
+      secondaryBadge: yetToSubmitCount,
+    },
     { id: "customers", label: "Customers", icon: Users },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -225,11 +236,18 @@ export function AdminDashboardClient() {
                       <Icon className="h-4 w-4" />
                       {item.label}
                     </span>
-                    {typeof item.badge === "number" && item.badge > 0 && (
-                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
-                        {item.badge}
-                      </span>
-                    )}
+                    <span className="flex items-center gap-1">
+                      {typeof item.badge === "number" && item.badge > 0 && (
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                          {item.badge}
+                        </span>
+                      )}
+                      {typeof item.secondaryBadge === "number" && item.secondaryBadge > 0 && (
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950">
+                          {item.secondaryBadge}
+                        </span>
+                      )}
+                    </span>
                   </button>
                 </li>
               );

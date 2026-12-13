@@ -15,6 +15,24 @@ export interface OutstandingOrder {
   items: string[];
 }
 
+/** The outstanding status of one seller's part of an order, or null when nothing is owed by the seller. */
+export function outstandingStatusFor(order: Order, sellerId: string): OutstandingStatus | null {
+  if (!isReadyToPack(order)) {
+    // Only online orders still waiting for money. Failed or refunded payments are not outstanding.
+    return order.paymentStatus === "pending" || order.paymentStatus === "awaiting_transfer" ? "awaiting_payment" : null;
+  }
+  const current = order.sellerDeliveries?.[sellerId]?.status ?? "awaiting_packing";
+  return current === "awaiting_packing" || current === "packed" ? current : null;
+}
+
+/** How many seller parts of orders are still to be submitted or paid, across every state. */
+export function countOutstandingOrders(orders: Order[]): number {
+  return orders.reduce(
+    (sum, order) => sum + (order.sellerIds ?? []).filter((id) => outstandingStatusFor(order, id) !== null).length,
+    0,
+  );
+}
+
 /** Groups outstanding orders by the seller's state. Orders already handed in or cancelled are left out. */
 export function buildOutstandingByState(orders: Order[], sellers: Seller[]): Map<string, OutstandingOrder[]> {
   const sellerById = new Map(sellers.map((s) => [s.id, s]));
@@ -25,17 +43,8 @@ export function buildOutstandingByState(orders: Order[], sellers: Seller[]): Map
       const seller = sellerById.get(sellerId);
       if (!seller?.state) continue;
 
-      const current = order.sellerDeliveries?.[sellerId]?.status ?? "awaiting_packing";
-      let status: OutstandingStatus;
-      if (!isReadyToPack(order)) {
-        // Only online orders still waiting for money. Failed or refunded payments are not outstanding.
-        if (order.paymentStatus !== "pending" && order.paymentStatus !== "awaiting_transfer") continue;
-        status = "awaiting_payment";
-      } else if (current === "awaiting_packing" || current === "packed") {
-        status = current;
-      } else {
-        continue;
-      }
+      const status = outstandingStatusFor(order, sellerId);
+      if (!status) continue;
 
       const entry: OutstandingOrder = {
         orderId: order.id,

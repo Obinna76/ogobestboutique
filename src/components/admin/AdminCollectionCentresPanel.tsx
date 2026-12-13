@@ -40,10 +40,19 @@ export function AdminCollectionCentresPanel({ orders }: { orders: Order[] }) {
   const awaitingByState = useMemo(() => buildAwaitingByState(orders, sellers), [orders, sellers]);
   const outstandingByState = useMemo(() => buildOutstandingByState(orders, sellers), [orders, sellers]);
 
-  const visible = useMemo(
-    () => centers.filter((c) => c.stateName.toLowerCase().includes(query.trim().toLowerCase())),
-    [centers, query],
-  );
+  // States with the most active work come first: total of awaiting + yet to submit, then awaiting, then name.
+  const visible = useMemo(() => {
+    const awaitingOf = (stateId: string) => awaitingByState.get(stateId)?.length ?? 0;
+    const outstandingOf = (stateId: string) => outstandingByState.get(stateId)?.length ?? 0;
+    return centers
+      .filter((c) => c.stateName.toLowerCase().includes(query.trim().toLowerCase()))
+      .sort(
+        (a, b) =>
+          awaitingOf(b.stateId) + outstandingOf(b.stateId) - (awaitingOf(a.stateId) + outstandingOf(a.stateId)) ||
+          awaitingOf(b.stateId) - awaitingOf(a.stateId) ||
+          a.stateName.localeCompare(b.stateName),
+      );
+  }, [centers, query, awaitingByState, outstandingByState]);
 
   const sameDraft = defaultDrafts?.same ?? koboToNairaInput(defaults.sameStateKobo);
   const otherDraft = defaultDrafts?.other ?? koboToNairaInput(defaults.otherStateKobo);
@@ -147,24 +156,18 @@ export function AdminCollectionCentresPanel({ orders }: { orders: Order[] }) {
               className="flex items-center gap-3 px-4 py-3 transition hover:bg-[#F7F5F2]"
             >
               <span className="flex-1 text-sm font-semibold text-[#111111]">{center.stateName}</span>
-              <span className="flex flex-wrap items-center justify-end gap-1.5">
-                <span
-                  className={
-                    awaitingCount > 0
-                      ? "rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700"
-                      : "rounded-full bg-[#F7F5F2] px-2.5 py-0.5 text-[11px] text-[#6E6A63]"
-                  }
-                >
-                  {awaitingCount} awaiting
+              <span className="flex flex-wrap items-center justify-end gap-3 text-[11px] text-[#6E6A63]">
+                <span className="flex items-center gap-1.5">
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white">
+                    {awaitingCount}
+                  </span>
+                  awaiting
                 </span>
-                <span
-                  className={
-                    yetToSubmitCount > 0
-                      ? "rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700"
-                      : "rounded-full bg-[#F7F5F2] px-2.5 py-0.5 text-[11px] text-[#6E6A63]"
-                  }
-                >
-                  {yetToSubmitCount} yet to submit
+                <span className="flex items-center gap-1.5">
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950">
+                    {yetToSubmitCount}
+                  </span>
+                  yet to submit
                 </span>
               </span>
               <ChevronRight className="h-4 w-4 text-[#6E6A63]" />
