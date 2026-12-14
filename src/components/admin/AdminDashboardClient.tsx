@@ -7,7 +7,7 @@ import { signOut } from "firebase/auth";
 import { countOutstandingOrders } from "@/lib/collection/awaiting";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import {
+import { Truck,
   Bell,
   Calendar,
   ChevronLeft,
@@ -35,10 +35,12 @@ import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
 import { saveProductReview } from "@/lib/data/admin-sync";
 import { AdminSellersPanel } from "@/components/admin/AdminSellersPanel";
 import { AdminCollectionCentresPanel } from "@/components/admin/AdminCollectionCentresPanel";
+import { AdminReadyForDeliveryPanel } from "@/components/admin/AdminReadyForDeliveryPanel";
+import { countWaitingByState } from "@/lib/collection/waiting";
 import { AdminRefundsPanel } from "@/components/admin/AdminRefundsPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
 
-type AdminTab = "overview" | "orders" | "confirm_payment" | "products" | "sellers" | "collection" | "customers" | "settings";
+type AdminTab = "overview" | "orders" | "confirm_payment" | "products" | "sellers" | "collection" | "ready_delivery" | "customers" | "settings";
 
 const emptySubscribe = () => () => {};
 function useIsClient(): boolean {
@@ -54,7 +56,7 @@ export function AdminDashboardClient() {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<AdminTab>(
-    requestedTab === "collection" || requestedTab === "sellers" || requestedTab === "orders" ? requestedTab : "overview",
+    requestedTab === "collection" || requestedTab === "ready_delivery" || requestedTab === "sellers" || requestedTab === "orders" ? requestedTab : "overview",
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const router = useRouter();
@@ -92,6 +94,12 @@ export function AdminDashboardClient() {
 
   // Orders waiting for payment to be confirmed by the admin.
   const awaitingPaymentCount = useMemo(() => orders.filter(isAwaitingPayment).length, [orders]);
+
+  // Packages collected from centres, waiting for their state’s delivery day.
+  const readyForDeliveryCount = useMemo(
+    () => [...countWaitingByState(orders).values()].reduce((sum, n) => sum + n, 0),
+    [orders],
+  );
 
   // Seller goods brought to a collection centre and waiting for OgoBest to confirm collection.
   const collectionWaitingCount = useMemo(
@@ -190,6 +198,12 @@ export function AdminDashboardClient() {
       icon: MapPin,
       badge: collectionWaitingCount,
       secondaryBadge: yetToSubmitCount,
+    },
+    {
+      id: "ready_delivery",
+      label: "Ready for Delivery",
+      icon: Truck,
+      badge: readyForDeliveryCount,
     },
     { id: "customers", label: "Customers", icon: Users },
     { id: "settings", label: "Settings", icon: Settings },
@@ -466,6 +480,8 @@ export function AdminDashboardClient() {
             )}
 
             {activeTab === "collection" && <AdminCollectionCentresPanel orders={orders} />}
+
+            {activeTab === "ready_delivery" && <AdminReadyForDeliveryPanel orders={orders} />}
 
             {activeTab === "customers" && (
               <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">

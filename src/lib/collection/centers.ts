@@ -2,6 +2,7 @@ import "server-only";
 import { NIGERIAN_STATES } from "@/lib/constants/nigeria-states";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { FALLBACK_DEFAULTS, type DeliveryDefaults } from "@/lib/collection/fees";
+import { normaliseDeliveryDays } from "@/lib/collection/schedule";
 
 export const COLLECTION_CENTERS_COLLECTION = "collectionCenters";
 /** Document inside the collection centres collection that holds the default fees. */
@@ -12,6 +13,8 @@ export interface CollectionCenterView {
   stateName: string;
   /** Other-state fee override for this state, in kobo. null = use the default. */
   deliveryFeeKobo: number | null;
+  /** The two weekdays (0 = Sunday … 6 = Saturday) deliveries from Lagos reach this state. */
+  deliveryDays: number[];
 }
 
 export interface DeliveryTableView {
@@ -39,9 +42,11 @@ export async function getDeliveryTable(): Promise<DeliveryTableView> {
   const db = requireDb();
   const [snap, defaults] = await Promise.all([db.collection(COLLECTION_CENTERS_COLLECTION).get(), getDeliveryDefaults()]);
   const overrides = new Map<string, number | null>();
+  const dayMap = new Map<string, number[]>();
   snap.docs.forEach((doc) => {
     const fee = doc.data().deliveryFeeKobo;
     overrides.set(doc.id, typeof fee === "number" ? fee : null);
+    dayMap.set(doc.id, normaliseDeliveryDays(doc.data().deliveryDays));
   });
   return {
     defaults,
@@ -49,6 +54,7 @@ export async function getDeliveryTable(): Promise<DeliveryTableView> {
       stateId: state.id,
       stateName: state.name,
       deliveryFeeKobo: overrides.get(state.id) ?? null,
+      deliveryDays: dayMap.get(state.id) ?? [],
     })),
   };
 }
@@ -69,4 +75,13 @@ export async function setDeliveryDefaults(defaults: DeliveryDefaults): Promise<v
     .collection(COLLECTION_CENTERS_COLLECTION)
     .doc(DEFAULTS_DOC_ID)
     .set({ ...defaults, updatedAt: new Date().toISOString() }, { merge: true });
+}
+
+/** Admin sets the two weekdays deliveries reach one state. Stored as a sorted list. */
+export async function setCollectionCenterDeliveryDays(stateId: string, days: number[]): Promise<void> {
+  const db = requireDb();
+  await db
+    .collection(COLLECTION_CENTERS_COLLECTION)
+    .doc(stateId)
+    .set({ state: stateId, deliveryDays: normaliseDeliveryDays(days), updatedAt: new Date().toISOString() }, { merge: true });
 }

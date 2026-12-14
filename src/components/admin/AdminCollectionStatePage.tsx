@@ -15,6 +15,7 @@ import {
   type OutstandingStatus,
 } from "@/lib/collection/awaiting";
 import { koboToNairaInput, patchAdmin } from "@/lib/collection/admin-client";
+import { WEEKDAY_NAMES } from "@/lib/collection/schedule";
 import { buildSellerWhatsAppUrl } from "@/lib/utils/whatsapp";
 import { WhatsAppLink } from "@/components/ui/WhatsAppLink";
 import type { Order, Seller } from "@/types/store";
@@ -40,6 +41,7 @@ export function AdminCollectionStatePage({ stateId }: { stateId: string }) {
   const [savedFee, setSavedFee] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("confirm");
+  const [dayDraft, setDayDraft] = useState<number[] | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -101,6 +103,26 @@ export function AdminCollectionStatePage({ stateId }: { stateId: string }) {
     }
   }
 
+  async function saveDeliveryDays() {
+    if (!center) return;
+    const days = dayDraft ?? center.deliveryDays;
+    if (days.length !== 2) {
+      setError("Choose exactly two delivery days.");
+      return;
+    }
+    setBusyId("days");
+    setError(null);
+    try {
+      await patchAdmin(`/api/admin/collection-centers/${encodeURIComponent(center.stateId)}/delivery-days`, { days });
+      setCenter({ ...center, deliveryDays: [...days].sort((a, b) => a - b) });
+      setDayDraft(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the delivery days.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function confirmCollected(goods: AwaitingGoods) {
     const key = `${goods.orderId}:${goods.sellerId}`;
     setBusyId(key);
@@ -148,6 +170,40 @@ export function AdminCollectionStatePage({ stateId }: { stateId: string }) {
         <p className="mt-1 text-xs text-[#6E6A63]">
           Other-state fee: leave blank to use the default of ₦{koboToNairaInput(defaults.otherStateKobo)}.
         </p>
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-[#ECE8E1] bg-white p-4">
+        <p className="text-xs text-[#6E6A63]">Delivery days from Lagos (choose exactly two)</p>
+        <div className="flex flex-wrap gap-2">
+          {WEEKDAY_NAMES.map((name, index) => {
+            const selected = (dayDraft ?? center.deliveryDays).includes(index);
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => {
+                  const current = dayDraft ?? center.deliveryDays;
+                  const next = selected ? current.filter((d) => d !== index) : [...current, index];
+                  setDayDraft(next.length <= 2 ? next : current);
+                }}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+                  selected ? "bg-[#111111] text-white" : "bg-[#F7F5F2] text-[#111111] hover:bg-[#ECE8E1]"
+                }`}
+              >
+                {name.slice(0, 3)}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={saveDeliveryDays}
+            disabled={busyId === "days" || dayDraft === null}
+            className="rounded-full border border-[#111111] px-4 py-1.5 text-xs font-semibold text-[#111111] transition hover:bg-[#111111] hover:text-white disabled:opacity-40"
+          >
+            {busyId === "days" ? "Saving…" : "Save days"}
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#ECE8E1] bg-white p-4">

@@ -169,6 +169,10 @@ export interface Order {
   sellerIds?: string[];
   /** Each seller's own delivery progress, keyed by seller ID. */
   sellerDeliveries?: Record<string, SellerDelivery>;
+  /** Seller ID -> delivery day (YYYY-MM-DD) the package left on, once dispatched from the collection centre. */
+  dispatchedBuckets?: Record<string, string>;
+  /** Seller ID -> time the package went out for delivery to the buyer. */
+  outForDelivery?: Record<string, string>;
   /** Seller business names, keyed by seller ID. Added only when a customer looks up an order; never stored. */
   sellerNames?: Record<string, string>;
   /** When every seller in the order has marked their part delivered. Starts the 3-day window. */
@@ -246,6 +250,8 @@ export interface SellerDelivery {
   status: SellerDeliveryStatus;
   history: SellerDeliveryEvent[];
   updatedAt: string;
+  /** Delivery day (YYYY-MM-DD, Lagos) this package was collected for. */
+  bucketDate?: string;
 }
 
 export interface BankTransferDetails {

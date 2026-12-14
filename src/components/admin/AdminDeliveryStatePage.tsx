@@ -1,0 +1,307 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ChevronRight, Truck } from "lucide-react";
+import { subscribeToAdminOrders } from "@/lib/data/admin-sync";
+import { fetchAdminSellers } from "@/lib/sellers/client";
+import type { CollectionCenterView, DeliveryTableView } from "@/lib/collection/centers";
+import { postAdmin } from "@/lib/collection/admin-client";
+import { WEEKDAY_NAMES, bucketKeyFor, isWaitingForBucket, lagosDateKey } from "@/lib/collection/schedule";
+import { stateName } from "@/lib/constants/nigeria-states";
+import type { Order, Seller } from "@/types/store";
+
+type Tab = "buckets" | "out";
+type PackageStatus = "waiting" | "in_transit" | "out";
+
+interface DeliveryPackage {
+  orderId: string;
+  orderCode: string;
+  sellerId: string;
+  sellerName: string;
+  buyerName: string;
+  status: PackageStatus;
+  /** Bucket day for waiting or in-transit packages; the day it went out for out-for-delivery packages. */
+  date: string;
+  outAt: string | null;
+}
+
+interface Bucket {
+  date: string;
+  packages: DeliveryPackage[];
+}
+
+/** One state's delivery page: its buckets to send to transport, and the packages already out for delivery. */
+export function AdminDeliveryStatePage({ stateId }: { stateId: string }) {
+  const [center, setCenter] = useState<CollectionCenterView | null>(null);
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [sellers, setSellers] = useState<Seller[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("buckets");
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    fetch("/api/collection-centers")
+      .then((res) => res.json() as Promise<Partial<DeliveryTableView> & { error?: string }>)
+      .then((data) => {
+        if (!data.centers) throw new Error(data.error ?? "Could not load this state.");
+        setCenter(data.centers.find((c) => c.stateId === stateId) ?? null);
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load this state."))
+      .finally(() => setLoading(false));
+  }, [stateId]);
+
+  useEffect(() => {
+    fetchAdminSellers()
+      .then(setSellers)
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load sellers."));
+  }, []);
+
+  useEffect(() => {
+    return subscribeToAdminOrders(
+      (list) => {
+        setOrders(list);
+        setNow(new Date());
+      },
+      (err) => setError(err.message),
+    );
+  }, []);
+
+  const packages: DeliveryPackage[] = useMemo(() => {
+    if (!orders || !center || !sellers) return [];
+    const names = new Map(sellers.map((s) => [s.id, s.businessName]));
+    const list: DeliveryPackage[] = [];
+    for (const order of orders) {
+      if (order.deliveryState !== stateId) continue;
+      for (const sellerId of order.sellerIds ?? []) {
+        const base = {
+          orderId: order.id,
+          orderCode: order.orderCode,
+          sellerId,
+          sellerName: names.get(sellerId) ?? order.sellerNames?.[sellerId] ?? "Seller",
+          buyerName: order.customer.fullName,
+        };
+        const outAt = order.outForDelivery?.[sellerId];
+        const inTransitDate = order.dispatchedBuckets?.[sellerId];
+        if (outAt) {
+          list.push({ ...base, status: "out", date: inTransitDate ?? outAt.slice(0, 10), outAt });
+        } else if (inTransitDate) {
+          list.push({ ...base, status: "in_transit", date: inTransitDate, outAt: null });
+        } else if (isWaitingForBucket(order, sellerId)) {
+          const date = bucketKeyFor(order, sellerId, center.deliveryDays, now);
+          if (date) list.push({ ...base, status: "waiting", date, outAt: null });
+        }
+      }
+    }
+    return list;
+  }, [orders, sellers, center, stateId, now]);
+
+  const buckets: Bucket[] = useMemo(() => {
+    const map = new Map<string, DeliveryPackage[]>();
+    for (const pkg of packages) {
+      if (pkg.status === "out") continue;
+      map.set(pkg.date, [...(map.get(pkg.date) ?? []), pkg]);
+    }
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, pkgs]) => ({ date, packages: pkgs }));
+  }, [packages]);
+
+  const outPackages = useMemo(
+    () => packages.filter((p) => p.status === "out").sort((a, b) => (b.outAt ?? "").localeCompare(a.outAt ?? "")),
+    [packages],
+  );
+
+  async function sendInTransit(bucket: Bucket) {
+    setBusyKey(`bucket:${bucket.date}`);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await postAdmin<{ dispatched: number }>("/api/admin/delivery-buckets/dispatch", {
+        stateId,
+        bucketDate: bucket.date,
+      });
+      setNotice(`${result.dispatched} package${result.dispatched === 1 ? "" : "s"} marked in transit to ${stateName(stateId)}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not mark the bucket in transit.");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function markOutForDelivery(pkg: DeliveryPackage) {
+    const key = `pkg:${pkg.orderId}:${pkg.sellerId}`;
+    setBusyKey(key);
+    setError(null);
+    setNotice(null);
+    try {
+      await postAdmin("/api/admin/delivery-packages/out-for-delivery", { orderId: pkg.orderId, sellerId: pkg.sellerId });
+      setNotice(`${pkg.orderCode} is out for delivery.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not mark this package out for delivery.");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  if (loading) return <p className="p-8 text-sm text-[#6E6A63]">Loading delivery…</p>;
+
+  if (!center) {
+    return (
+      <div className="p-8">
+        <p className="text-sm text-[#111111]">{error ?? "This state does not have a collection centre."}</p>
+        <Link href="/admin?tab=ready_delivery" className="mt-4 inline-block text-xs font-semibold underline">
+          Back to Ready for Delivery
+        </Link>
+      </div>
+    );
+  }
+
+  const dayLabel = center.deliveryDays.map((d) => WEEKDAY_NAMES[d]).join(" & ") || "not set";
+  const today = lagosDateKey(now);
+  const tabs: { id: Tab; label: string; count: number }[] = [
+    { id: "buckets", label: "Buckets", count: packages.filter((p) => p.status !== "out").length },
+    { id: "out", label: "Out for delivery", count: outPackages.length },
+  ];
+
+  return (
+    <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
+      <Link href="/admin?tab=ready_delivery" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] hover:underline">
+        <ArrowLeft className="h-3.5 w-3.5" /> All states
+      </Link>
+
+      <div>
+        <h1 className="font-sans text-xl font-bold text-[#111111]">{center.stateName} delivery</h1>
+        <p className="mt-1 text-xs text-[#6E6A63]">Delivery days from Lagos: {dayLabel}</p>
+      </div>
+
+      {error && (
+        <p role="alert" className="text-xs text-red-700">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-xs text-emerald-700">
+          {notice}
+        </p>
+      )}
+
+      {center.deliveryDays.length !== 2 && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Set this state&apos;s two delivery days on its collection centre page before sending buckets.
+        </p>
+      )}
+
+      <div role="tablist" className="flex gap-1.5">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+              tab === t.id ? "bg-[#111111] text-white" : "bg-[#F7F5F2] text-[#111111] hover:bg-[#ECE8E1]"
+            }`}
+          >
+            {t.label} <span className="opacity-70">({t.count})</span>
+          </button>
+        ))}
+      </div>
+
+      {tab === "buckets" && (
+        <div className="space-y-4">
+          {buckets.length === 0 && (
+            <p className="rounded-2xl border border-[#ECE8E1] bg-white px-4 py-8 text-center text-sm text-[#6E6A63]">
+              No packages are waiting or in transit for {center.stateName}.
+            </p>
+          )}
+          {buckets.map((bucket) => {
+            const label = new Date(`${bucket.date}T12:00:00Z`).toLocaleDateString("en-GB", {
+              weekday: "long",
+              day: "numeric",
+              month: "short",
+              timeZone: "UTC",
+            });
+            const waitingCount = bucket.packages.filter((p) => p.status === "waiting").length;
+            return (
+              <section key={bucket.date} className="rounded-2xl border border-[#ECE8E1] bg-white">
+                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECE8E1] px-4 py-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-[#111111]">
+                      {label}
+                      {bucket.date === today && <span className="ml-2 text-[11px] font-semibold text-emerald-700">Today</span>}
+                    </h2>
+                    <p className="text-[11px] text-[#6E6A63]">
+                      {bucket.packages.length} package{bucket.packages.length === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  {waitingCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => sendInTransit(bucket)}
+                      disabled={busyKey !== null}
+                      className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#333333] disabled:opacity-50"
+                    >
+                      <Truck className="h-3.5 w-3.5" />
+                      {busyKey === `bucket:${bucket.date}` ? "Sending…" : "In Transit"}
+                    </button>
+                  )}
+                </header>
+                <ul className="divide-y divide-[#ECE8E1]">
+                  {bucket.packages.map((pkg) => (
+                    <li key={`${pkg.orderId}:${pkg.sellerId}`} className="flex items-center gap-3 pr-4">
+                      <Link
+                        href={`/admin/delivery/${stateId}/${pkg.orderId}/${pkg.sellerId}`}
+                        className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-[#111111] transition hover:bg-[#F7F5F2]"
+                      >
+                        <span className="truncate">
+                          {pkg.orderCode} • {pkg.sellerName} • {pkg.buyerName}
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-[#6E6A63]" />
+                      </Link>
+                      {pkg.status === "in_transit" && (
+                        <button
+                          type="button"
+                          onClick={() => markOutForDelivery(pkg)}
+                          disabled={busyKey !== null}
+                          className="shrink-0 rounded-full border border-[#111111] px-3 py-1.5 text-[11px] font-semibold text-[#111111] transition hover:bg-[#111111] hover:text-white disabled:opacity-40"
+                        >
+                          {busyKey === `pkg:${pkg.orderId}:${pkg.sellerId}` ? "Saving…" : "Out for delivery"}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === "out" && (
+        <div className="divide-y divide-[#ECE8E1] rounded-2xl border border-[#ECE8E1] bg-white">
+          {outPackages.length === 0 && (
+            <p className="px-4 py-8 text-center text-sm text-[#6E6A63]">No packages are out for delivery yet.</p>
+          )}
+          {outPackages.map((pkg) => (
+            <Link
+              key={`${pkg.orderId}:${pkg.sellerId}`}
+              href={`/admin/delivery/${stateId}/${pkg.orderId}/${pkg.sellerId}`}
+              className="flex items-center gap-3 px-4 py-3 transition hover:bg-[#F7F5F2]"
+            >
+              <span className="flex-1 truncate text-sm font-semibold text-[#111111]">
+                {pkg.orderCode} • {pkg.sellerName} • {pkg.buyerName}
+              </span>
+              <span className="shrink-0 text-[11px] text-[#6E6A63]">
+                {pkg.outAt ? new Date(pkg.outAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : ""}
+              </span>
+              <ChevronRight className="h-4 w-4 text-[#6E6A63]" />
+            </Link>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

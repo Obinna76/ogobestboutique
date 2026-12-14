@@ -1,6 +1,7 @@
 import "server-only";
 import { stateName } from "@/lib/constants/nigeria-states";
 import { COLLECTION_CENTERS_COLLECTION, DEFAULTS_DOC_ID } from "@/lib/collection/centers";
+import { WEEKDAY_NAMES, buyerDaysUntilDelivery, normaliseDeliveryDays, weekdayOfKey } from "@/lib/collection/schedule";
 import {
   DEFAULT_OTHER_STATE_FEE_KOBO,
   DEFAULT_SAME_STATE_FEE_KOBO,
@@ -201,6 +202,13 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
           ...new Set(orderItems.map((item) => item.sellerId).filter((id): id is string => Boolean(id))),
         ];
 
+        // Other-state buyers see how many days until their state's next delivery day.
+        const deliveryDays = normaliseDeliveryDays(overrideSnap?.data()?.deliveryDays);
+        const nextDelivery = isPickup || sameState ? null : buyerDaysUntilDelivery(deliveryDays, new Date(now));
+        const deliveryEstimate = nextDelivery
+          ? `Delivery to ${stateName(form.deliveryState)} in ${nextDelivery.days} ${nextDelivery.days === 1 ? "day" : "days"} (next delivery day: ${WEEKDAY_NAMES[weekdayOfKey(nextDelivery.deliveryKey)]})`
+          : `Delivery to ${stateName(form.deliveryState)}; timing confirmed by the collection centre`;
+
         const order: Order = withoutUndefined({
           id: orderId,
           orderCode,
@@ -227,7 +235,7 @@ export async function createOrder(request: CheckoutRequest): Promise<Order> {
           currentLocation: initialLocation,
           estimatedDelivery: isPickup
             ? "Ready during store hours (Mon–Sat, 8:00 AM–4:00 PM)"
-            : `Delivery to ${stateName(form.deliveryState)}; timing confirmed by the collection centre`,
+            : deliveryEstimate,
           trackingHistory: [
             {
               status: "order_placed",

@@ -2,6 +2,8 @@ import "server-only";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { isResolved } from "@/lib/sellers/order-completion";
 import { applyStage } from "@/lib/tracking/apply-stage";
+import { COLLECTION_CENTERS_COLLECTION } from "@/lib/collection/centers";
+import { lagosDateKey, nextDeliveryKey, normaliseDeliveryDays } from "@/lib/collection/schedule";
 import { IN_TRANSIT_SAME_STATE_LOCATION, isSameStateOrder } from "@/lib/tracking/stage-path";
 import type { Order, SellerDelivery } from "@/types/store";
 
@@ -30,6 +32,10 @@ export async function markSellerCollected(orderId: string, sellerId: string): Pr
     if (!snap.exists) throw new CollectionError("Order not found.", 404);
     const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
     if (!order.sellerIds?.includes(sellerId)) throw new CollectionError("This seller is not on this order.", 404);
+    // Reads come before writes: the buyer's state decides which delivery day the package waits for.
+    const centerSnap = order.deliveryState && !order.sameStateDelivery
+      ? await tx.get(db.collection(COLLECTION_CENTERS_COLLECTION).doc(order.deliveryState))
+      : null;
 
     const previous = order.sellerDeliveries?.[sellerId];
     if (previous?.status !== "at_collection_centre") {
@@ -37,10 +43,13 @@ export async function markSellerCollected(orderId: string, sellerId: string): Pr
     }
 
     const now = new Date().toISOString();
+    const days = normaliseDeliveryDays(centerSnap?.data()?.deliveryDays);
+    const bucketDate = nextDeliveryKey(days, lagosDateKey(new Date(now)), true) ?? undefined;
     const delivery: SellerDelivery = {
       status: "collected",
       history: [...previous.history, { status: "collected", note: "Checked in at the collection centre.", timestamp: now }],
       updatedAt: now,
+      ...(bucketDate && !order.sameStateDelivery ? { bucketDate } : {}),
     };
     const deliveries = { ...order.sellerDeliveries, [sellerId]: delivery };
     const allResolved = order.sellerIds.every((id) => isResolved(deliveries[id]?.status));
