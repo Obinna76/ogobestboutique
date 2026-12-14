@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import { useAccountStore } from "@/lib/store/account-store";
@@ -10,7 +10,7 @@ import { RiderApplyForm } from "@/components/rider/RiderApplyForm";
 import { fetchMyRider } from "@/lib/riders/client";
 import type { Rider } from "@/types/store";
 
-type RiderStatus = "handed" | "transit" | "out" | "delivered";
+type RiderStatus = "available" | "transit" | "out" | "delivered";
 
 interface RiderPackage {
   orderId: string;
@@ -25,6 +25,7 @@ interface RiderPackage {
   note: string;
   destState: string;
   bucketDate: string;
+  company: string;
   status: RiderStatus;
 }
 
@@ -111,15 +112,8 @@ export function RiderDashboard() {
     }
   }
 
-  // One pickup button per bucket: every handed-over package for that state and day.
-  const toPickUp = useMemo(() => {
-    const map = new Map<string, RiderPackage[]>();
-    for (const p of packages.filter((x) => x.status === "handed")) {
-      const key = `${p.destState}|${p.bucketDate}`;
-      map.set(key, [...(map.get(key) ?? []), p]);
-    }
-    return [...map.entries()];
-  }, [packages]);
+  // Packages in this rider’s state that no rider has accepted yet.
+  const available = packages.filter((p) => p.status === "available");
   const inTransit = packages.filter((p) => p.status === "transit");
   const out = packages.filter((p) => p.status === "out");
   const delivered = packages.filter((p) => p.status === "delivered");
@@ -186,33 +180,21 @@ export function RiderDashboard() {
         </p>
       )}
 
-      <Section title={`To pick up (${toPickUp.reduce((n, [, list]) => n + list.length, 0)})`}>
-        {toPickUp.length === 0 && <Empty text="Nothing waiting to be picked up." />}
-        {toPickUp.map(([key, list]) => {
-          const [destState, date] = key.split("|");
-          const label = new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
-          return (
-            <div key={key} className="space-y-2 rounded-2xl border border-[#ECE8E1] bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-bold text-[#111111]">
-                  To {list[0].buyerState || destState} · {label} ({list.length})
-                </p>
-                <button
-                  type="button"
-                  onClick={() => act(`pick:${key}`, "/api/rider/pickup", { destState, bucketDate: date }, "Picked up. Buyers can now see In transit.")}
-                  disabled={busy !== null}
-                  className="rounded-full bg-[#111111] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
-                >
-                  {busy === `pick:${key}` ? "Saving…" : "Picked up"}
-                </button>
-              </div>
-              <PackageList packages={list} />
-            </div>
-          );
-        })}
+      <Section title={`Available in your state (${available.length})`}>
+        {available.length === 0 && <Empty text="No deliveries waiting to be accepted." />}
+        {available.map((p) => (
+          <PackageRow
+            key={`${p.orderId}:${p.sellerId}`}
+            pkg={p}
+            actionLabel="Accept delivery"
+            busy={busy === `acc:${p.orderId}:${p.sellerId}`}
+            disabled={busy !== null}
+            onAction={() => act(`acc:${p.orderId}:${p.sellerId}`, "/api/rider/accept", { orderId: p.orderId, sellerId: p.sellerId }, `${p.orderCode} is yours. Pick it up from the bus company.`)}
+          />
+        ))}
       </Section>
 
-      <Section title={`In transit (${inTransit.length})`}>
+      <Section title={`Accepted, on the way (${inTransit.length})`}>
         {inTransit.length === 0 && <Empty text="No packages in transit." />}
         {inTransit.map((p) => (
           <PackageRow
@@ -261,20 +243,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Empty({ text }: { text: string }) {
   return <p className="rounded-2xl border border-[#ECE8E1] bg-white px-4 py-4 text-center text-xs text-[#6E6A63]">{text}</p>;
-}
-
-function PackageList({ packages }: { packages: RiderPackage[] }) {
-  return (
-    <ul className="divide-y divide-[#ECE8E1] text-xs">
-      {packages.map((p) => (
-        <li key={`${p.orderId}:${p.sellerId}`} className="py-2">
-          <p className="font-semibold text-[#111111]">
-            {p.orderCode} • {p.sellerName} • {p.buyerName}
-          </p>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 function PackageRow({

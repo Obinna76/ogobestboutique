@@ -287,6 +287,11 @@ export function AdminCollectionStatePage({ stateId }: { stateId: string }) {
                       <li key={line}>{line}</li>
                     ))}
                   </ul>
+                  {goods.sellerNote && (
+                    <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+                      <span className="font-semibold">Seller note:</span> {goods.sellerNote}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"

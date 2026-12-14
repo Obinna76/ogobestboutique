@@ -11,7 +11,6 @@ const bodySchema = z.object({
   destState: z.string().refine(isNigerianStateId, "Unknown state."),
   bucketDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid delivery day."),
   company: z.string().min(1, "Enter the transport company."),
-  riderId: z.string().min(1, "Choose a rider."),
   waybillNumber: z.string().optional(),
 });
 

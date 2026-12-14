@@ -70,5 +70,14 @@ export async function findOrderForUser(orderId: string, uid: string): Promise<Or
 export function withoutHandovers(order: Order): Omit<Order, "handovers"> {
   const copy: Partial<Order> = { ...order };
   delete copy.handovers;
+  // Seller packing notes are for the collection centre and admin only.
+  if (order.sellerDeliveries) {
+    copy.sellerDeliveries = Object.fromEntries(
+      Object.entries(order.sellerDeliveries).map(([id, d]) => [
+        id,
+        { ...d, history: d.history.map((e) => ({ ...e, note: undefined })) },
+      ]),
+    );
+  }
   return copy as Omit<Order, "handovers">;
 }

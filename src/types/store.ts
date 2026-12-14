@@ -134,12 +134,15 @@ export interface Rider {
 export interface Handover {
   bucketDate: string;
   destinationState: string;
+  /** Bus or transport company that brought the bucket to the destination state. */
   company: string;
-  riderId: string;
-  riderName: string;
-  riderPhone: string;
   waybillNumber?: string;
   handedAt: string;
+  /** Set when a rider in the destination state accepts the package. First rider wins. */
+  riderId?: string;
+  riderName?: string;
+  riderPhone?: string;
+  acceptedAt?: string;
 }
 
 export interface CarrierInfo {

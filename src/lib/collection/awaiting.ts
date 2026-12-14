@@ -71,6 +71,14 @@ export interface AwaitingGoods {
   sellerId: string;
   sellerName: string;
   items: string[];
+  /** The seller’s packing note. Seen by the collection centre and admin only. */
+  sellerNote?: string;
+}
+
+/** The latest note the seller left on their delivery steps, if any. */
+export function sellerNoteFor(order: Order, sellerId: string): string | undefined {
+  const history = order.sellerDeliveries?.[sellerId]?.history ?? [];
+  return [...history].reverse().find((e) => e.note)?.note;
 }
 
 /** Groups goods that sellers have brought to a centre, keyed by the seller's state. */
@@ -92,6 +100,7 @@ export function buildAwaitingByState(orders: Order[], sellers: Seller[]): Map<st
         items: order.items
           .filter((i) => i.sellerId === sellerId)
           .map((i) => `${i.name} (${i.size}, ${i.color}) × ${i.quantity}`),
+        sellerNote: sellerNoteFor(order, sellerId),
       };
       byState.set(seller.state, [...(byState.get(seller.state) ?? []), entry]);
     }

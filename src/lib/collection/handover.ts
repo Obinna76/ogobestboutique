@@ -26,33 +26,28 @@ export interface HandInput {
   destState: string;
   bucketDate: string;
   company: string;
-  riderId: string;
   waybillNumber?: string;
 }
 
 /**
- * The collection centre hands one bucket to a rider. Each package records the rider, company and
- * waybill. Nothing is in transit until the rider presses Picked up.
+ * The collection centre hands a bucket to the bus company bound for the destination state.
+ * Packages become In transit for buyers. Any approved rider in that state can then accept them.
  */
 export async function handBucketToRider(input: HandInput): Promise<number> {
   const db = requireDb();
   const company = input.company.trim();
   if (!company) throw new HandoverError("Enter the transport company.", 400);
 
-  const riderSnap = await db.collection("riders").doc(input.riderId).get();
-  if (!riderSnap.exists) throw new HandoverError("Rider not found.", 404);
-  const rider = riderSnap.data() as { name: string; phone: string; status?: string };
-  if (rider.status && rider.status !== "approved") throw new HandoverError("This rider is not approved yet.", 409);
-
   const centre = await db.collection(COLLECTION_CENTERS_COLLECTION).doc(input.destState).get();
   const days = normaliseDeliveryDays(centre.data()?.deliveryDays);
-  if (days.length === 0) throw new HandoverError("Set the destination state's delivery days first.", 409);
+  if (days.length === 0) throw new HandoverError("Set the destination state’s delivery days first.", 409);
 
   const centreSellers = new Set(
     (await db.collection("sellers").where("state", "==", input.originStateId).get()).docs.map((d) => d.id),
   );
   const orders = await db.collection("orders").where("deliveryState", "==", input.destState).get();
   const now = new Date();
+  const timestamp = now.toISOString();
   const waybill = input.waybillNumber?.trim() || undefined;
 
   let handed = 0;
@@ -72,60 +67,26 @@ export async function handBucketToRider(input: HandInput): Promise<number> {
       if (sellerIds.length === 0) return 0;
 
       const handovers: Record<string, Handover> = { ...order.handovers };
+      const dispatchedBuckets = { ...order.dispatchedBuckets };
       for (const id of sellerIds) {
         handovers[id] = {
           bucketDate: input.bucketDate,
           destinationState: input.destState,
           company,
-          riderId: input.riderId,
-          riderName: rider.name,
-          riderPhone: rider.phone,
           ...(waybill ? { waybillNumber: waybill } : {}),
-          handedAt: now.toISOString(),
+          handedAt: timestamp,
         };
+        dispatchedBuckets[id] = input.bucketDate;
       }
-      tx.update(ref, { handovers, updatedAt: now.toISOString() });
-      return sellerIds.length;
-    });
-  }
-  return handed;
-}
 
-/** The rider picks up every package handed to them for one bucket. Packages become In transit for buyers. */
-export async function pickUpBucket(riderId: string, destState: string, bucketDate: string): Promise<number> {
-  const db = requireDb();
-  const orders = await db.collection("orders").where("deliveryState", "==", destState).get();
-  const timestamp = new Date().toISOString();
-
-  let picked = 0;
-  for (const doc of orders.docs) {
-    const ref = doc.ref;
-    picked += await db.runTransaction(async (tx) => {
-      const snap = await tx.get(ref);
-      if (!snap.exists) return 0;
-      const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
-      const mine = (order.sellerIds ?? []).filter((id) => {
-        const h = order.handovers?.[id];
-        return h?.riderId === riderId && h.bucketDate === bucketDate && !order.dispatchedBuckets?.[id];
-      });
-      if (mine.length === 0) return 0;
-
-      const dispatchedBuckets = { ...order.dispatchedBuckets };
-      for (const id of mine) dispatchedBuckets[id] = bucketDate;
-      const first = order.handovers![mine[0]];
-      const carrier: CarrierInfo = {
-        riderName: first.riderName,
-        riderPhone: first.riderPhone,
-        courierName: first.company,
-        ...(first.waybillNumber ? { waybillNumber: first.waybillNumber } : {}),
-      };
-
+      const carrier: CarrierInfo = { courierName: company, ...(waybill ? { waybillNumber: waybill } : {}) };
       let next: Order = { ...order, dispatchedBuckets, carrierInfo: carrier };
       next = applyStage(next, "packed", "Packed at OgoBest Boutique", timestamp);
       next = applyStage(next, "dispatched", "Dispatched from the boutique", timestamp);
-      next = applyStage(next, "in_transit", `In transit to ${stateName(destState)}`, timestamp);
+      next = applyStage(next, "in_transit", `In transit to ${stateName(input.destState)}`, timestamp);
 
       tx.update(ref, {
+        handovers,
         dispatchedBuckets,
         carrierInfo: carrier,
         trackingStatus: next.trackingStatus,
@@ -133,10 +94,45 @@ export async function pickUpBucket(riderId: string, destState: string, bucketDat
         trackingHistory: next.trackingHistory,
         updatedAt: timestamp,
       });
-      return mine.length;
+      return sellerIds.length;
     });
   }
-  return picked;
+  return handed;
+}
+
+/**
+ * A rider in the destination state accepts one package. Only the first acceptance counts.
+ */
+export async function acceptPackage(riderId: string, orderId: string, sellerId: string): Promise<void> {
+  const db = requireDb();
+  const riderSnap = await db.collection("riders").doc(riderId).get();
+  if (!riderSnap.exists) throw new HandoverError("Rider not found.", 404);
+  const rider = riderSnap.data() as { name: string; phone?: string; whatsappNumber?: string; state?: string };
+
+  const ref = db.collection("orders").doc(orderId);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HandoverError("Order not found.", 404);
+    const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
+    const handover = order.handovers?.[sellerId];
+    if (!handover || !order.dispatchedBuckets?.[sellerId]) {
+      throw new HandoverError("This package is not ready for a rider.", 409);
+    }
+    if (rider.state !== order.deliveryState) {
+      throw new HandoverError("This package is for another state.", 403);
+    }
+    if (handover.riderId) {
+      throw new HandoverError(handover.riderId === riderId ? "You already accepted this package." : "Another rider already accepted this package.", 409);
+    }
+    const now = new Date().toISOString();
+    const phone = rider.whatsappNumber ?? rider.phone ?? "";
+    const handovers = {
+      ...order.handovers,
+      [sellerId]: { ...handover, riderId, riderName: rider.name, riderPhone: phone, acceptedAt: now },
+    };
+    const carrierInfo: CarrierInfo = { ...order.carrierInfo, riderName: rider.name, riderPhone: phone };
+    tx.update(ref, { handovers, carrierInfo, updatedAt: now });
+  });
 }
 
 /** Throws unless this rider holds the handover for this seller's package. */
@@ -165,12 +161,15 @@ export interface RiderPackage {
   note: string;
   destState: string;
   bucketDate: string;
-  status: "handed" | "transit" | "out" | "delivered";
+  company: string;
+  status: "available" | "transit" | "out" | "delivered";
 }
 
 /** Every package handed to this rider, with buyer details. Rider-only; the client cannot read orders. */
 export async function packagesForRider(riderId: string): Promise<RiderPackage[]> {
   const db = requireDb();
+  const riderSnap = await db.collection("riders").doc(riderId).get();
+  const riderState = (riderSnap.data() as { state?: string } | undefined)?.state;
   const [orders, sellers] = await Promise.all([db.collection("orders").get(), db.collection("sellers").get()]);
   const names = new Map(sellers.docs.map((d) => [d.id, (d.data().businessName as string | undefined) ?? "Seller"]));
 
@@ -179,15 +178,18 @@ export async function packagesForRider(riderId: string): Promise<RiderPackage[]>
     const order = { ...(doc.data() as Omit<Order, "id">), id: doc.id } as Order;
     for (const sellerId of order.sellerIds ?? []) {
       const h = order.handovers?.[sellerId];
-      if (!h || h.riderId !== riderId) continue;
+      if (!h || !order.dispatchedBuckets?.[sellerId]) continue;
       const delivered = order.trackingStatus === "delivered" || !!order.completedAt;
+      const mine = h.riderId === riderId;
+      // Unaccepted packages are offered to every approved rider in the buyer’s state.
+      if (!mine && (h.riderId || order.deliveryState !== riderState)) continue;
       const status: RiderPackage["status"] = delivered
         ? "delivered"
-        : outForDeliveryAt(order, sellerId)
-          ? "out"
-          : order.dispatchedBuckets?.[sellerId]
-            ? "transit"
-            : "handed";
+        : !mine
+          ? "available"
+          : outForDeliveryAt(order, sellerId)
+            ? "out"
+            : "transit";
       list.push({
         orderId: order.id,
         orderCode: order.orderCode,
@@ -203,6 +205,7 @@ export async function packagesForRider(riderId: string): Promise<RiderPackage[]>
         note: order.deliveryNote ?? "",
         destState: h.destinationState,
         bucketDate: h.bucketDate,
+        company: h.company,
         status,
       });
     }
