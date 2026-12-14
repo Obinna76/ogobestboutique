@@ -23,11 +23,21 @@ export function deliveryDeadlineFor(paidAt: string, hours: number): string {
   return new Date(Date.parse(paidAt) + hours * HOUR_MS).toISOString();
 }
 
+/**
+ * Same-state: "handed over" means packed, since a rider collects from the shop.
+ * Other states: the goods must reach the collection centre.
+ */
+function handedOverFor(order: Order, sellerId: string): boolean {
+  const status = order.sellerDeliveries?.[sellerId]?.status;
+  if (order.sameStateDelivery === true) return status !== undefined && status !== "awaiting_packing";
+  return isHandedOver(status);
+}
+
 /** Sellers in this order whose items are still not handed over and whose deadline has passed. */
 function overdueSellers(order: Order, sellerStates: Map<string, string | undefined>, now: Date): string[] {
   if (!order.paidAt) return [];
   return (order.sellerIds ?? []).filter((id) => {
-    if (isHandedOver(order.sellerDeliveries?.[id]?.status)) return false;
+    if (handedOverFor(order, id)) return false;
     const hours = deadlineHoursFor(sellerStates.get(id), order.deliveryState);
     return now.getTime() >= Date.parse(order.paidAt!) + hours * HOUR_MS;
   });

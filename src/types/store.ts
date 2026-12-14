@@ -145,6 +145,15 @@ export interface Handover {
   acceptedAt?: string;
 }
 
+/** A rider’s claim on a same-state package, to collect from the seller’s shop. */
+export interface ShopPickup {
+  riderId: string;
+  riderName: string;
+  riderPhone: string;
+  acceptedAt: string;
+  pickedUpAt?: string;
+}
+
 export interface CarrierInfo {
   riderName?: string;
   riderPhone?: string;
@@ -210,6 +219,8 @@ export interface Order {
   handovers?: Record<string, Handover>;
   /** Seller ID -> time the package went out for delivery to the buyer. */
   outForDelivery?: Record<string, string>;
+  /** Same-state orders: seller ID -> the rider who accepted the pickup at the shop. */
+  shopPickups?: Record<string, ShopPickup>;
   /** Seller business names, keyed by seller ID. Added only when a customer looks up an order; never stored. */
   sellerNames?: Record<string, string>;
   /** When every seller in the order has marked their part delivered. Starts the 3-day window. */

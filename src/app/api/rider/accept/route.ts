@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyRiderRequest } from "@/lib/firebase/require-rider";
-import { HandoverError, acceptPackage } from "@/lib/collection/handover";
+import { HandoverError, acceptPackage, acceptShopPickup } from "@/lib/collection/handover";
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ orderId: z.string().min(1), sellerId: z.string().min(1) });
+const bodySchema = z.object({
+  orderId: z.string().min(1),
+  sellerId: z.string().min(1),
+  kind: z.enum(["handover", "shop"]).default("handover"),
+});
 
 /** Rider: accepts a package offered in their state. The first rider to accept keeps it. */
 export async function POST(request: Request) {
@@ -14,7 +18,12 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   try {
-    await acceptPackage(check.uid, parsed.data.orderId, parsed.data.sellerId);
+    const { orderId, sellerId, kind } = parsed.data;
+    if (kind === "shop") {
+      await acceptShopPickup(check.uid, orderId, sellerId);
+    } else {
+      await acceptPackage(check.uid, orderId, sellerId);
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof HandoverError) return NextResponse.json({ error: error.message }, { status: error.status });

@@ -17,6 +17,8 @@ export interface OutstandingOrder {
 
 /** The outstanding status of one seller's part of an order, or null when nothing is owed by the seller. */
 export function outstandingStatusFor(order: Order, sellerId: string): OutstandingStatus | null {
+  // Same-state orders never go to a collection centre; a rider collects from the shop.
+  if (order.sameStateDelivery === true) return null;
   if (!isReadyToPack(order)) {
     // Only online orders still waiting for money. Failed or refunded payments are not outstanding.
     return order.paymentStatus === "pending" || order.paymentStatus === "awaiting_transfer" ? "awaiting_payment" : null;

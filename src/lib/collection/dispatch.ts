@@ -27,7 +27,9 @@ export async function markPackageOutForDelivery(orderId: string, sellerId: strin
     if (!snap.exists) throw new PackageError("Order not found.", 404);
     const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
 
-    if (!order.dispatchedBuckets?.[sellerId]) {
+    // Bucket packages are in transit once dispatched; same-state packages once a rider has picked them up.
+    const inTransit = !!order.dispatchedBuckets?.[sellerId] || !!order.shopPickups?.[sellerId]?.pickedUpAt;
+    if (!inTransit) {
       throw new PackageError("This package is not in transit yet.", 409);
     }
     if (order.outForDelivery?.[sellerId]) {

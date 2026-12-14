@@ -4,6 +4,7 @@ import { deadlineHoursFor, deliveryDeadlineFor } from "@/lib/sellers/delivery-de
 import { isResolved } from "@/lib/sellers/order-completion";
 import { isReadyToPack } from "@/lib/sellers/order-readiness";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { applyStage } from "@/lib/tracking/apply-stage";
 import type {
   Order,
   OrderItem,
@@ -37,6 +38,8 @@ export interface SellerOrderView {
   deliveryDeadline?: string;
   /** False until OgoBest confirms payment. The seller may only start packing when this is true. */
   readyToPack: boolean;
+  /** Same-state orders skip the collection centre: a rider collects from the shop once packed. */
+  sameState: boolean;
 }
 
 
@@ -64,6 +67,7 @@ function toView(order: Order, sellerId: string, sellerState: string | undefined)
       ? deliveryDeadlineFor(order.paidAt, deadlineHoursFor(sellerState, order.deliveryState))
       : undefined,
     readyToPack: isReadyToPack(order),
+    sameState: order.sameStateDelivery === true,
   };
 }
 
@@ -113,6 +117,10 @@ export async function advanceSellerDelivery(
     if (SELLER_DELIVERY_STEPS.indexOf(current) >= nextIndex) {
       throw new SellerOrderError("This step has already been passed.", 409);
     }
+    const sameState = order.sameStateDelivery === true;
+    if (sameState && nextStatus === "at_collection_centre") {
+      throw new SellerOrderError("This order is for the same state. A rider collects it from your shop, so there is no collection centre step.", 409);
+    }
 
     const now = new Date().toISOString();
     const trimmedNote = note?.trim() ? note.trim().slice(0, 300) : undefined;
@@ -127,10 +135,24 @@ export async function advanceSellerDelivery(
     };
     const deliveries = { ...order.sellerDeliveries, [sellerId]: delivery };
     const allResolved = order.sellerIds.every((id) => isResolved(deliveries[id]?.status));
+
+    // Same-state: once packed, the buyer sees Packed and riders in the state are offered the package.
+    const packedTracking = sameState && nextStatus === "packed"
+      ? applyStage(order, "packed", "Packed at the seller’s shop", now)
+      : null;
+
     tx.update(ref, {
       [`sellerDeliveries.${sellerId}`]: delivery,
       // Starts the 3-day window for the customer to confirm, after which the order closes automatically.
       ...(allResolved && !order.deliveredAt ? { deliveredAt: now } : {}),
+      ...(packedTracking
+        ? {
+            trackingStatus: packedTracking.trackingStatus,
+            currentLocation: packedTracking.currentLocation,
+            trackingHistory: packedTracking.trackingHistory,
+            updatedAt: now,
+          }
+        : {}),
     });
     return toView({ ...order, sellerDeliveries: deliveries }, sellerId, sellerState);
   });

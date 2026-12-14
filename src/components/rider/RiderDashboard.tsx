@@ -10,22 +10,25 @@ import { RiderApplyForm } from "@/components/rider/RiderApplyForm";
 import { fetchMyRider } from "@/lib/riders/client";
 import type { Rider } from "@/types/store";
 
-type RiderStatus = "available" | "transit" | "out" | "delivered";
+type RiderStatus = "available" | "to_pickup" | "transit" | "out" | "delivered";
 
 interface RiderPackage {
   orderId: string;
   orderCode: string;
   sellerId: string;
   sellerName: string;
+  kind: "handover" | "shop";
   items: string[];
   buyerName: string;
   buyerPhone: string;
   buyerState: string;
   address: string;
   note: string;
-  destState: string;
-  bucketDate: string;
-  company: string;
+  shopName?: string;
+  shopAddress?: string;
+  destState?: string;
+  bucketDate?: string;
+  company?: string;
   status: RiderStatus;
 }
 
@@ -114,6 +117,7 @@ export function RiderDashboard() {
 
   // Packages in this rider’s state that no rider has accepted yet.
   const available = packages.filter((p) => p.status === "available");
+  const toPickup = packages.filter((p) => p.status === "to_pickup");
   const inTransit = packages.filter((p) => p.status === "transit");
   const out = packages.filter((p) => p.status === "out");
   const delivered = packages.filter((p) => p.status === "delivered");
@@ -186,10 +190,33 @@ export function RiderDashboard() {
           <PackageRow
             key={`${p.orderId}:${p.sellerId}`}
             pkg={p}
-            actionLabel="Accept delivery"
+            actionLabel={p.kind === "shop" ? "Accept pickup" : "Accept delivery"}
             busy={busy === `acc:${p.orderId}:${p.sellerId}`}
             disabled={busy !== null}
-            onAction={() => act(`acc:${p.orderId}:${p.sellerId}`, "/api/rider/accept", { orderId: p.orderId, sellerId: p.sellerId }, `${p.orderCode} is yours. Pick it up from the bus company.`)}
+            onAction={() =>
+              act(
+                `acc:${p.orderId}:${p.sellerId}`,
+                "/api/rider/accept",
+                { orderId: p.orderId, sellerId: p.sellerId, kind: p.kind },
+                p.kind === "shop"
+                  ? `${p.orderCode} is yours. Collect it from ${p.shopName ?? "the shop"}.`
+                  : `${p.orderCode} is yours. Pick it up from the bus company.`,
+              )
+            }
+          />
+        ))}
+      </Section>
+
+      <Section title={`Go to the shop (${toPickup.length})`}>
+        {toPickup.length === 0 && <Empty text="No shop pickups waiting for you." />}
+        {toPickup.map((p) => (
+          <PackageRow
+            key={`${p.orderId}:${p.sellerId}`}
+            pkg={p}
+            actionLabel="Picked up from shop"
+            busy={busy === `pick:${p.orderId}:${p.sellerId}`}
+            disabled={busy !== null}
+            onAction={() => act(`pick:${p.orderId}:${p.sellerId}`, "/api/rider/shop-pickup", { orderId: p.orderId, sellerId: p.sellerId }, `${p.orderCode} is picked up. It is now on the way to the buyer.`)}
           />
         ))}
       </Section>
@@ -262,6 +289,8 @@ function PackageRow({
   const waHref = buyerWa
     ? buildWhatsAppUrl(`Hello ${pkg.buyerName}, this is OgoBest Boutique delivering your order ${pkg.orderCode}.`, buyerWa)
     : null;
+  // Shop packages show buyer details only after a rider has accepted them.
+  const buyerHidden = pkg.kind === "shop" && !pkg.buyerName;
   return (
     <div className="space-y-2 rounded-2xl border border-[#ECE8E1] bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -269,11 +298,23 @@ function PackageRow({
           <p className="text-sm font-semibold text-[#111111]">
             {pkg.orderCode} • {pkg.sellerName}
           </p>
-          <p className="text-xs text-[#111111]">Buyer: {pkg.buyerName}</p>
-          <p className="text-xs text-[#6E6A63]">
-            {pkg.address || "No address"}, {pkg.buyerState}
-          </p>
-          {pkg.note && <p className="mt-1 text-xs font-semibold text-[#111111]">Note: {pkg.note}</p>}
+          {pkg.kind === "shop" && (
+            <p className="text-xs font-semibold text-[#111111]">
+              Pick up from {pkg.shopName}
+              {pkg.shopAddress ? `, ${pkg.shopAddress}` : ""}
+            </p>
+          )}
+          {buyerHidden ? (
+            <p className="text-xs text-[#6E6A63]">Buyer details are shown after you accept.</p>
+          ) : (
+            <>
+              <p className="text-xs text-[#111111]">Buyer: {pkg.buyerName}</p>
+              <p className="text-xs text-[#6E6A63]">
+                {pkg.address || "No address"}, {pkg.buyerState}
+              </p>
+              {pkg.note && <p className="mt-1 text-xs font-semibold text-[#111111]">Note: {pkg.note}</p>}
+            </>
+          )}
           <p className="text-[11px] text-[#6E6A63]">{pkg.items.join(", ")}</p>
         </div>
         {actionLabel && onAction && (
@@ -288,12 +329,12 @@ function PackageRow({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {pkg.buyerPhone && (
+        {!buyerHidden && pkg.buyerPhone && (
           <a href={`tel:${pkg.buyerPhone.replace(/\s/g, "")}`} className="rounded-full border border-[#DED9D0] px-3 py-1.5 text-xs font-semibold text-[#111111]">
             Call {pkg.buyerPhone}
           </a>
         )}
-        <WhatsAppLink href={waHref} />
+        {!buyerHidden && <WhatsAppLink href={waHref} />}
       </div>
     </div>
   );

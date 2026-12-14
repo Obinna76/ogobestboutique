@@ -255,7 +255,8 @@ function SellerOrdersTab({
 function countWaitingForSeller(orders: SellerOrderView[]): number {
   return orders.filter((order) => {
     const index = SELLER_DELIVERY_STEPS.indexOf(order.delivery.status);
-    return order.readyToPack && index !== -1 && index < SELLER_DELIVERY_STEPS.length - 1;
+    const lastIndex = order.sameState ? SELLER_DELIVERY_STEPS.indexOf("packed") : SELLER_DELIVERY_STEPS.length - 1;
+    return order.readyToPack && index !== -1 && index < lastIndex;
   }).length;
 }
 

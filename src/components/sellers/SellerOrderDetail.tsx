@@ -97,7 +97,10 @@ function SellerOrderCard({
   const current = order.delivery.status;
   const currentIndex = stepIndex(current);
   // Steps the seller controls. Past "at_collection_centre" (or on older statuses) there is no next step for them.
-  const next: SellerDeliveryStatus | undefined = currentIndex === -1 ? undefined : SELLER_DELIVERY_STEPS[currentIndex + 1];
+  // Same-state orders stop at "packed": a rider collects from the shop, so there is no collection-centre step.
+  const lastStepIndex = order.sameState ? SELLER_DELIVERY_STEPS.indexOf("packed") : SELLER_DELIVERY_STEPS.length - 1;
+  const next: SellerDeliveryStatus | undefined =
+    currentIndex === -1 || currentIndex >= lastStepIndex ? undefined : SELLER_DELIVERY_STEPS[currentIndex + 1];
   const subtotal = order.items.reduce((sum, item) => sum + item.unitPriceKobo * item.quantity, 0);
 
   async function advance() {
@@ -128,7 +131,9 @@ function SellerOrderCard({
 
       {order.deliveryDeadline && next && (
         <p className="mt-3 text-xs font-semibold text-[#111111]">
-          Take your items to a collection centre by {new Date(order.deliveryDeadline).toLocaleString("en-NG")}. Items not handed over in time are cancelled and refunded.
+          {order.sameState
+            ? `Pack your items by ${new Date(order.deliveryDeadline).toLocaleString("en-NG")}. Items not packed in time are cancelled and refunded.`
+            : `Take your items to a collection centre by ${new Date(order.deliveryDeadline).toLocaleString("en-NG")}. Items not handed over in time are cancelled and refunded.`}
         </p>
       )}
 
@@ -186,6 +191,8 @@ function SellerOrderCard({
         <p className="mt-4 text-xs font-semibold text-red-700">
           Cancelled: the delivery deadline passed. The customer is being refunded.
         </p>
+      ) : current === "packed" && order.sameState ? (
+        <p className="mt-4 text-xs font-semibold text-[#6E6A63]">Packed. Waiting for a rider to collect from your shop.</p>
       ) : current === "at_collection_centre" ? (
         <p className="mt-4 text-xs font-semibold text-[#6E6A63]">Waiting for OgoBest to confirm collection.</p>
       ) : current === "collected" ? (
