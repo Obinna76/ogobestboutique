@@ -4,7 +4,7 @@ import { CheckoutClient } from "@/components/checkout/CheckoutClient";
 
 export const metadata: Metadata = {
   title: "Checkout",
-  description: `Complete your ${STORE_INFO.name} order with Paystack, Bank Transfer, or Pay on Pickup at our Lagos head office or Enugu branch.`,
+  description: `Complete your ${STORE_INFO.name} order with Paystack or Bank Transfer, with delivery to your state.`,
 };
 
 export default function CheckoutPage() {
