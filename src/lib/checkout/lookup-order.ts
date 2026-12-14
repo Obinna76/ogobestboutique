@@ -65,3 +65,10 @@ export async function findOrderForUser(orderId: string, uid: string): Promise<Or
   if (order.userId !== uid) return null;
   return withSellerNames(db, order);
 }
+
+/** Buyer-facing copy of an order: the internal rider handover record is removed. */
+export function withoutHandovers(order: Order): Omit<Order, "handovers"> {
+  const copy: Partial<Order> = { ...order };
+  delete copy.handovers;
+  return copy as Omit<Order, "handovers">;
+}

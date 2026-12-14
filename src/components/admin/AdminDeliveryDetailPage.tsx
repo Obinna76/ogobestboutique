@@ -93,6 +93,7 @@ export function AdminDeliveryDetailPage({
         <p className="text-xs text-[#6E6A63]">
           {order.deliveryAddress || "No delivery address"}, {buyerState}
         </p>
+        {order.deliveryNote && <p className="text-xs font-semibold text-[#111111]">Note for rider: {order.deliveryNote}</p>}
         {order.customer.email && <p className="text-xs text-[#6E6A63]">{order.customer.email}</p>}
         <ContactRow
           phone={order.customer.phone}

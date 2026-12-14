@@ -24,7 +24,7 @@ import { Truck,
   Store,
   Users,
   X,
-} from "lucide-react";
+Bike } from "lucide-react";
 import { STORE_INFO } from "@/lib/constants/store";
 import { useAdminStore } from "@/lib/store/admin-store";
 import { formatNaira } from "@/lib/utils/currency";
@@ -36,11 +36,13 @@ import { saveProductReview } from "@/lib/data/admin-sync";
 import { AdminSellersPanel } from "@/components/admin/AdminSellersPanel";
 import { AdminCollectionCentresPanel } from "@/components/admin/AdminCollectionCentresPanel";
 import { AdminReadyForDeliveryPanel } from "@/components/admin/AdminReadyForDeliveryPanel";
+import { AdminRidersPanel } from "@/components/admin/AdminRidersPanel";
+import { fetchAdminRiders } from "@/lib/riders/client";
 import { countWaitingByState } from "@/lib/collection/waiting";
 import { AdminRefundsPanel } from "@/components/admin/AdminRefundsPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
 
-type AdminTab = "overview" | "orders" | "confirm_payment" | "products" | "sellers" | "collection" | "ready_delivery" | "customers" | "settings";
+type AdminTab = "overview" | "orders" | "store_orders" | "riders" | "confirm_payment" | "products" | "sellers" | "collection" | "ready_delivery" | "customers" | "settings";
 
 const emptySubscribe = () => () => {};
 function useIsClient(): boolean {
@@ -56,7 +58,7 @@ export function AdminDashboardClient() {
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState<AdminTab>(
-    requestedTab === "collection" || requestedTab === "ready_delivery" || requestedTab === "sellers" || requestedTab === "orders" ? requestedTab : "overview",
+    requestedTab === "collection" || requestedTab === "store_orders" || requestedTab === "riders" || requestedTab === "ready_delivery" || requestedTab === "sellers" || requestedTab === "orders" ? requestedTab : "overview",
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const router = useRouter();
@@ -80,6 +82,27 @@ export function AdminDashboardClient() {
   const orders = useAdminStore((state) => state.orders);
   const deleteOrder = useAdminStore((state) => state.deleteOrder);
   const clearAllOrders = useAdminStore((state) => state.clearAllOrders);
+
+  // Rider applications waiting for approval.
+  const [pendingRiders, setPendingRiders] = useState(0);
+  useEffect(() => {
+    let active = true;
+    fetchAdminRiders()
+      .then((list) => {
+        if (active) setPendingRiders(list.filter((r) => r.status === "pending").length);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Orders that contain at least one item the admin posted (no seller). Delivery progress is set by hand.
+  const storeOrders = useMemo(() => orders.filter((o) => o.items.some((item) => !item.sellerId)), [orders]);
+  const storeOrdersNeedingAction = useMemo(
+    () => storeOrders.filter((o) => o.paymentStatus === "awaiting_transfer" || o.paymentStatus === "pending").length,
+    [storeOrders],
+  );
 
   const pendingOrdersCount = useMemo(
     () =>
@@ -178,6 +201,18 @@ export function AdminDashboardClient() {
       label: "Orders & Tracking",
       icon: ShoppingCart,
       badge: pendingOrdersCount,
+    },
+    {
+      id: "riders",
+      label: "Riders",
+      icon: Bike,
+      badge: pendingRiders,
+    },
+    {
+      id: "store_orders",
+      label: "Our Store Orders",
+      icon: Store,
+      badge: storeOrdersNeedingAction,
     },
     {
       id: "confirm_payment",
@@ -456,6 +491,16 @@ export function AdminDashboardClient() {
                 onOpenOrder={handleManageOrder}
                 onDeleteOrder={deleteOrder}
                 onClearAllOrders={clearAllOrders}
+              />
+            )}
+
+            {activeTab === "riders" && <AdminRidersPanel />}
+
+            {activeTab === "store_orders" && (
+              <AdminOrdersPanel
+                orders={storeOrders}
+                onOpenOrder={handleManageOrder}
+                onDeleteOrder={deleteOrder}
               />
             )}
 

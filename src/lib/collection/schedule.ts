@@ -76,3 +76,12 @@ export function bucketKeyFor(order: Order, sellerId: string, days: number[], now
   const from = stored && stored > today ? stored : today;
   return nextDeliveryKey(days, from, true);
 }
+
+/** Time a package went out for delivery: from its own bucket action, or the order's out-for-delivery tracking stage. */
+export function outForDeliveryAt(order: Order, sellerId: string): string | null {
+  const own = order.outForDelivery?.[sellerId];
+  if (own) return own;
+  if (order.trackingStatus !== "out_for_delivery") return null;
+  const event = [...(order.trackingHistory ?? [])].reverse().find((e) => e.status === "out_for_delivery");
+  return event?.timestamp ?? order.updatedAt;
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { confirmOrderReceived } from "@/lib/tracking/order-lookup";
 import { RefundSection } from "@/components/tracking/RefundSection";
+import { DeliveryRiderCard } from "@/components/tracking/DeliveryRiderCard";
 import {
   ArrowRight,
   CheckCircle2,
@@ -35,16 +36,12 @@ interface OrderTrackingViewProps {
   order: Order;
 }
 
-/** Customer can confirm once every seller has delivered and payment is in. */
+/** Customer can confirm once the order is out for delivery or delivered, and payment is in. */
 function canConfirmReceipt(order: Order): boolean {
   return (
     !order.completedAt &&
     order.paymentStatus === "paid" &&
-    !!order.sellerIds?.length &&
-    order.sellerIds.every((id) => {
-      const status = order.sellerDeliveries?.[id]?.status;
-      return status === "delivered" || status === "cancelled";
-    })
+    (order.trackingStatus === "out_for_delivery" || order.trackingStatus === "delivered")
   );
 }
 
@@ -378,6 +375,13 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
           )}
         </div>
       </div>
+
+      <DeliveryRiderCard
+        carrier={order.carrierInfo}
+        status={order.trackingStatus}
+        orderCode={order.orderCode}
+        buyerName={order.customer.fullName}
+      />
 
       {/* Bottom Row: Timestamped Timeline + Package Items */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">

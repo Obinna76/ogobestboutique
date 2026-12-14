@@ -51,6 +51,10 @@ export function Navbar() {
   }, [isSignedIn, isAdmin]);
 
   const mounted = useIsClient();
+  // Admins see their own store orders where sellers see "Sell With Us".
+  const links = isAdmin
+    ? NAV_LINKS.map((link) => (link.href === "/sell" ? { label: "Our Store Orders", href: "/admin?tab=store_orders" } : link))
+    : NAV_LINKS;
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -104,7 +108,7 @@ export function Navbar() {
           aria-label="Main navigation"
           className="hidden items-center gap-8 md:flex"
         >
-          {NAV_LINKS.map((link) => (
+          {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
@@ -218,7 +222,7 @@ export function Navbar() {
           className="border-t border-[#ECE8E1] bg-surface px-4 py-4 md:hidden"
         >
           <ul className="space-y-1">
-            {NAV_LINKS.map((link) => (
+            {links.map((link) => (
               <li key={link.href}>
                 <Link
                   href={link.href}

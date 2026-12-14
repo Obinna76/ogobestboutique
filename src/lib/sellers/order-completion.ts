@@ -1,6 +1,7 @@
 import "server-only";
 import { findOrderByCodeAndPhone } from "@/lib/checkout/lookup-order";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { markOrderDelivered } from "@/lib/tracking/mark-delivered";
 import type { Order, SellerDeliveryStatus, SellerSettlement } from "@/types/store";
 
 /**
@@ -109,6 +110,10 @@ async function completeOrder(orderId: string, by: "customer" | "auto", dueBefore
 export async function confirmReceivedByCustomer(orderCode: string, phone: string): Promise<Order> {
   const order = await findOrderByCodeAndPhone(orderCode, phone);
   if (!order) throw new OrderCompletionError("Order not found.", 404);
+  // Receiving the goods is the delivery: a package still out for delivery is marked delivered first.
+  if (order.trackingStatus === "out_for_delivery") {
+    await markOrderDelivered(order.id, "Received by customer");
+  }
   return completeOrder(order.id, "customer");
 }
 

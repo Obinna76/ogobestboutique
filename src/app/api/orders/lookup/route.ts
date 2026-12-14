@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { findOrderByCodeAndPhone } from "@/lib/checkout/lookup-order";
+import { findOrderByCodeAndPhone, withoutHandovers } from "@/lib/checkout/lookup-order";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (!order) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
-    return NextResponse.json({ order });
+    return NextResponse.json({ order: withoutHandovers(order) });
   } catch (error) {
     console.error("[order-lookup]", error);
     return NextResponse.json({ error: "Could not look up your order. Try again." }, { status: 500 });

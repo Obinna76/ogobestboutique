@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { findOrderForUser } from "@/lib/checkout/lookup-order";
+import { findOrderForUser, withoutHandovers } from "@/lib/checkout/lookup-order";
 import { verifyUserRequest } from "@/lib/firebase/require-user";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ orde
     if (!order) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
-    return NextResponse.json({ order });
+    return NextResponse.json({ order: withoutHandovers(order) });
   } catch (error) {
     console.error("[my-order]", error);
     return NextResponse.json({ error: "Could not load this order. Try again." }, { status: 500 });

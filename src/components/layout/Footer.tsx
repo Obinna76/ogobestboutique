@@ -106,6 +106,14 @@ export function Footer() {
                   Sell With Us →
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/rider"
+                  className="font-semibold text-ink hover:underline"
+                >
+                  Ride With Us →
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

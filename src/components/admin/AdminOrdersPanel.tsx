@@ -12,7 +12,8 @@ interface AdminOrdersPanelProps {
   /** Opens the tracking page for an order. */
   onOpenOrder: (orderId: string) => void;
   onDeleteOrder: (orderId: string) => Promise<void>;
-  onClearAllOrders: () => Promise<number>;
+  /** Omit on filtered views so "Clear all" cannot delete orders outside the view. */
+  onClearAllOrders?: () => Promise<number>;
 }
 
 /** Local calendar day of an ISO timestamp, as YYYY-MM-DD (for the date filters). */
@@ -95,7 +96,7 @@ export function AdminOrdersPanel({
     setBusy(true);
     setDialogError(null);
     try {
-      await onClearAllOrders();
+      await onClearAllOrders?.();
       setShowClearAll(false);
     } catch (error) {
       setDialogError(error instanceof Error ? error.message : "Could not clear the orders.");
@@ -203,7 +204,7 @@ export function AdminOrdersPanel({
                 className="h-9 w-full rounded-lg border border-[#DED9D0] bg-[#F7F5F2] pr-3 pl-9 text-xs text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
               />
             </div>
-            <button
+            {onClearAllOrders && <button
               type="button"
               onClick={() => {
                 setDialogError(null);
@@ -214,7 +215,7 @@ export function AdminOrdersPanel({
             >
               <Trash2 className="h-3.5 w-3.5" />
               Clear all orders
-            </button>
+            </button>}
           </div>
         </div>
 

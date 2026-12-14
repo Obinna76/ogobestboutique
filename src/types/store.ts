@@ -112,6 +112,36 @@ export interface TrackingEvent {
   timestamp: string;
 }
 
+export type RiderStatus = "pending" | "approved" | "rejected";
+
+/** A rider who applied on the site and was approved by the admin. */
+export interface Rider {
+  id: string;
+  email: string;
+  name: string;
+  /** Kept for riders created before applications; mirrors whatsappNumber. */
+  phone?: string;
+  whatsappNumber?: string;
+  state?: string;
+  vehicleType?: "bike" | "car" | "van" | "bus";
+  plateNumber?: string;
+  /** Riders saved before applications existed have no status and count as approved. */
+  status?: RiderStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Handover {
+  bucketDate: string;
+  destinationState: string;
+  company: string;
+  riderId: string;
+  riderName: string;
+  riderPhone: string;
+  waybillNumber?: string;
+  handedAt: string;
+}
+
 export interface CarrierInfo {
   riderName?: string;
   riderPhone?: string;
@@ -153,6 +183,8 @@ export interface Order {
   /** True when every item is sold from the delivery state. Decides the delivery path and payment options. */
   sameStateDelivery?: boolean;
   deliveryAddress?: string;
+  /** Note the buyer typed for the rider (gate code, bus park, call before arrival). Seen by the rider and admin. */
+  deliveryNote?: string;
   items: OrderItem[];
   subtotalKobo: number;
   deliveryFeeKobo: number;
@@ -171,6 +203,8 @@ export interface Order {
   sellerDeliveries?: Record<string, SellerDelivery>;
   /** Seller ID -> delivery day (YYYY-MM-DD) the package left on, once dispatched from the collection centre. */
   dispatchedBuckets?: Record<string, string>;
+  /** Seller ID -> the rider and transport company the bucket was handed to at the collection centre. */
+  handovers?: Record<string, Handover>;
   /** Seller ID -> time the package went out for delivery to the buyer. */
   outForDelivery?: Record<string, string>;
   /** Seller business names, keyed by seller ID. Added only when a customer looks up an order; never stored. */

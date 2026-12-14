@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { fetchMySeller } from "@/lib/sellers/client";
 import { useAccountStore } from "@/lib/store/account-store";
 import type { Seller } from "@/types/store";
@@ -11,7 +12,13 @@ import { SellerApplyForm } from "@/components/sellers/SellerApplyForm";
 const cardClass = "mx-auto max-w-xl rounded-3xl border border-[#ECE8E1] bg-surface p-7 sm:p-9";
 
 export function SellerPage() {
+  const router = useRouter();
+  const isAdmin = useAccountStore((s) => s.isAdmin);
   const status = useAccountStore((s) => s.status);
+  // Admins never see the seller page; they go to the admin dashboard.
+  useEffect(() => {
+    if (isAdmin) router.replace("/admin");
+  }, [isAdmin, router]);
   const openAuth = useAccountStore((s) => s.openAuth);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -34,6 +41,8 @@ export function SellerPage() {
       active = false;
     };
   }, [status]);
+
+  if (isAdmin) return null;
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-10">

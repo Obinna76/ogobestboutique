@@ -18,9 +18,11 @@ import { koboToNairaInput, patchAdmin } from "@/lib/collection/admin-client";
 import { WEEKDAY_NAMES } from "@/lib/collection/schedule";
 import { buildSellerWhatsAppUrl } from "@/lib/utils/whatsapp";
 import { WhatsAppLink } from "@/components/ui/WhatsAppLink";
+import { AdminCentreBucketPanel } from "@/components/admin/AdminCentreBucketPanel";
+import { isWaitingForBucket } from "@/lib/collection/schedule";
 import type { Order, Seller } from "@/types/store";
 
-type Tab = "confirm" | "submit";
+type Tab = "confirm" | "submit" | "bucket";
 
 const OUTSTANDING_LABEL: Record<OutstandingStatus, { label: string; style: string }> = {
   awaiting_payment: { label: "Awaiting payment", style: "bg-amber-50 text-amber-700 border-amber-200" },
@@ -31,6 +33,7 @@ const OUTSTANDING_LABEL: Record<OutstandingStatus, { label: string; style: strin
 /** One state's collection centre: its other-state fee, goods to confirm, and orders sellers still have to bring in. */
 export function AdminCollectionStatePage({ stateId }: { stateId: string }) {
   const [center, setCenter] = useState<CollectionCenterView | null>(null);
+  const [allCenters, setAllCenters] = useState<CollectionCenterView[]>([]);
   const [defaults, setDefaults] = useState<DeliveryDefaults>(FALLBACK_DEFAULTS);
   const [sellers, setSellers] = useState<Seller[]>([]);
   const [orders, setOrders] = useState<Order[] | null>(null);
@@ -53,6 +56,7 @@ export function AdminCollectionStatePage({ stateId }: { stateId: string }) {
         const found = data.centers.find((c) => c.stateId === stateId) ?? null;
         setNotFound(found === null);
         setCenter(found);
+        setAllCenters(data.centers);
         setDefaults(data.defaults);
         setSellers(sellerList);
       })
@@ -154,9 +158,20 @@ export function AdminCollectionStatePage({ stateId }: { stateId: string }) {
   const value = draft ?? current;
   const changed = value !== current;
 
+  // Collected goods of this centre’s sellers that are not yet handed to a rider.
+  const readyForBucket = (orders ?? []).reduce(
+    (sum, order) =>
+      sum +
+      (order.sameStateDelivery
+        ? 0
+        : (order.sellerIds ?? []).filter((id) => sellers.some((s) => s.id === id && s.state === stateId) && isWaitingForBucket(order, id) && !order.handovers?.[id]).length),
+    0,
+  );
+
   const tabs: { id: Tab; label: string; count: number }[] = [
     { id: "confirm", label: "Admin confirmation", count: awaiting.length },
     { id: "submit", label: "Yet to submit", count: outstanding.length },
+    { id: "bucket", label: "Bucket", count: readyForBucket },
   ];
 
   return (
@@ -285,6 +300,10 @@ export function AdminCollectionStatePage({ stateId }: { stateId: string }) {
             );
           })}
         </div>
+      )}
+
+      {tab === "bucket" && (
+        <AdminCentreBucketPanel stateId={stateId} orders={orders ?? []} sellers={sellers} centers={allCenters} />
       )}
 
       {tab === "submit" && (

@@ -31,7 +31,7 @@ export function AdminReadyForDeliveryPanel({ orders }: { orders: Order[] }) {
   const visible = useMemo(() => {
     const activeOf = (stateId: string) => {
       const c = deliveryByState.get(stateId);
-      return (c?.inTransit ?? 0) + (c?.outForDelivery ?? 0);
+      return (c?.waiting ?? 0) + (c?.inTransit ?? 0) + (c?.outForDelivery ?? 0);
     };
     return centers
       .filter((c) => c.stateName.toLowerCase().includes(query.trim().toLowerCase()))
@@ -67,6 +67,7 @@ export function AdminReadyForDeliveryPanel({ orders }: { orders: Order[] }) {
         {visible.map((center) => {
           const inTransitCount = deliveryByState.get(center.stateId)?.inTransit ?? 0;
           const outCount = deliveryByState.get(center.stateId)?.outForDelivery ?? 0;
+          const waitingCount = deliveryByState.get(center.stateId)?.waiting ?? 0;
           return (
             <Link
               key={center.stateId}
@@ -75,6 +76,12 @@ export function AdminReadyForDeliveryPanel({ orders }: { orders: Order[] }) {
             >
               <span className="flex-1 text-sm font-semibold text-[#111111]">{center.stateName}</span>
               <span className="flex items-center gap-1">
+                <span
+                  aria-label={`${waitingCount} waiting for bucket`}
+                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white"
+                >
+                  {waitingCount}
+                </span>
                 <span
                   aria-label={`${inTransitCount} in transit`}
                   className="flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold text-white"
