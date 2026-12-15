@@ -79,6 +79,35 @@ export function TrackingCard({
 
   const body = (
     <>
+      {/* Route map backdrop, same as the customer's tracking card */}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 420 220"
+        className="pointer-events-none absolute inset-y-0 right-0 h-full w-[70%] opacity-85"
+      >
+        {/* Subtle city grid lines */}
+        <path
+          d="M60 0 V220 M140 0 V220 M220 0 V220 M300 0 V220 M0 55 H420 M0 115 H420 M0 175 H420"
+          stroke="#262626"
+          strokeWidth="1"
+        />
+        {/* Curved active route path */}
+        <path
+          d="M75 170 C 140 165, 175 105, 240 100 C 295 95, 330 60, 365 42"
+          fill="none"
+          stroke="#A3E635"
+          strokeWidth="2.5"
+          strokeDasharray="5 4"
+        />
+        {/* Origin Ring */}
+        <circle cx="75" cy="170" r="8" fill="#2A2A2A" stroke="#A3E635" strokeWidth="2" />
+        {/* Moving Checkpoint */}
+        <circle cx="240" cy="100" r="14" fill="#A3E635" fillOpacity="0.18" />
+        <circle cx="240" cy="100" r="5" fill="#A3E635" />
+        {/* Destination Pin */}
+        <circle cx="365" cy="42" r="9" fill="#A3E635" fillOpacity="0.22" />
+        <circle cx="365" cy="42" r="4" fill="#FFFFFF" />
+      </svg>
       <div className="relative z-10">
         <p className="font-mono text-xs font-semibold tracking-wider text-white/75 uppercase">{code}</p>
         <div className="mt-4">
