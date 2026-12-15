@@ -10,6 +10,8 @@ import { OrderTrackingView } from "@/components/tracking/OrderTrackingView";
 
 interface OrderDetailClientProps {
   orderId: string;
+  /** "summary" is the order page; "details" is the More details page. */
+  view?: "summary" | "details";
 }
 
 type LoadState =
@@ -22,7 +24,7 @@ type LoadState =
  * Signed-in customers load their own orders directly. Guests need the order code and
  * phone number from the track page, which is stored for this session.
  */
-export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
+export function OrderDetailClient({ orderId, view = "summary" }: OrderDetailClientProps) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const authStatus = useAccountStore((s) => s.status);
 
@@ -64,17 +66,23 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
     <main className="bg-surface">
       <section className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-8 sm:py-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-          <Link
-            href="/track"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E6A63] transition hover:text-[#111111]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Order Lookup
-          </Link>
-
-          <h1 className="mt-3 font-sans text-2xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-3xl">
-            {order ? `Order ${order.orderCode}` : "Order Status"}
-          </h1>
+          {view === "details" ? (
+            <Link
+              href={`/orders/${orderId}`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E6A63] transition hover:text-[#111111]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to order
+            </Link>
+          ) : (
+            <Link
+              href="/track"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E6A63] transition hover:text-[#111111]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Order Lookup
+            </Link>
+          )}
         </div>
       </section>
 
@@ -83,7 +91,7 @@ export function OrderDetailClient({ orderId }: OrderDetailClientProps) {
           <p className="text-center text-sm text-[#6E6A63]">Loading your order…</p>
         )}
 
-        {order && <OrderTrackingView order={order} />}
+        {order && <OrderTrackingView order={order} view={view} />}
 
         {(state.status === "needs-lookup" || state.status === "error") && (
           <div className="mx-auto max-w-lg rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] px-6 py-14 text-center">

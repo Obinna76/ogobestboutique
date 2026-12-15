@@ -34,6 +34,8 @@ import type { Order, PaymentStatus } from "@/types/store";
 
 interface OrderTrackingViewProps {
   order: Order;
+  /** "summary": the stage card and the order details. "details": the location card, checkpoint history and sellers. */
+  view?: "summary" | "details";
 }
 
 /** Customer can confirm once the order is out for delivery or delivered, and payment is in. */
@@ -79,7 +81,7 @@ const PAYMENT_STATUS_BADGES: Record<
   },
 };
 
-export function OrderTrackingView({ order }: OrderTrackingViewProps) {
+export function OrderTrackingView({ order, view = "summary" }: OrderTrackingViewProps) {
   const [completedAt, setCompletedAt] = useState(order.completedAt);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -110,13 +112,6 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
   const statusLabel = TRACKING_STAGE_LABELS[order.trackingStatus];
   const paymentBadge = PAYMENT_STATUS_BADGES[order.paymentStatus];
 
-  const destinationLabel =
-    order.fulfillmentType === "pickup"
-      ? "Pickup"
-      : order.deliveryZone === "interstate"
-        ? "Interstate Park"
-        : "Delivery";
-
   const supportUrl = buildWhatsAppUrl(
     `Hello OgoBest Boutique! I need an update on Order *${order.orderCode}*.`,
   );
@@ -131,7 +126,8 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
     <div className="space-y-6">
       {/* Top Dark Signature Tracking Cards (inspired by attached tracking UI) */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Card 1: Dark Location & Stylized Route Map Card */}
+        {/* Card 1: Dark Location & Stylized Route Map Card (details page) */}
+        {view === "details" && (
         <div className="relative flex min-h-[220px] flex-col justify-between overflow-hidden rounded-2xl bg-[#161616] p-6 text-white lg:col-span-6">
           {/* Stylized Vector Route Map Backdrop */}
           <svg
@@ -198,9 +194,23 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
             </div>
           </div>
         </div>
+        )}
 
-        {/* Card 2: Dark Stage Progress & Carrier/Rider Card */}
+        {/* Card 2: Dark Stage Progress & Carrier/Rider Card (summary page) */}
+        {view === "summary" && (
         <div className="flex min-h-[220px] flex-col justify-between rounded-2xl bg-[#161616] p-6 text-white lg:col-span-6">
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-mono text-xs font-semibold tracking-wider text-white/75 uppercase">
+              ORDER : {order.orderCode}
+            </p>
+            <Link
+              href={`/orders/${order.id}/details`}
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-white hover:text-[#111111]"
+            >
+              More details
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-base font-bold text-white sm:text-lg">
@@ -212,9 +222,6 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
                 </p>
               )}
             </div>
-            <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-white">
-              {order.fulfillmentType === "pickup" ? "Store Pickup" : "Delivery"}
-            </span>
           </div>
 
           {/* Carrier / Rider / Pickup Desk Info */}
@@ -290,45 +297,56 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
             </div>
           </div>
         </div>
+        )}
       </div>
 
       {/* Middle White Cards Row (Route Summary + Recipient & Payment) */}
+      {view === "summary" && (
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col justify-between rounded-2xl border border-[#ECE8E1] bg-surface p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">
-                Route Overview
+                Order received
               </p>
               <p className="mt-1 font-mono text-sm font-bold text-[#111111]">
                 {order.orderCode}
               </p>
             </div>
-            <span className="h-2.5 w-2.5 rounded-full bg-[#84CC16]" />
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${completedAt ? "bg-emerald-500" : "bg-[#84CC16]"}`}
+            />
           </div>
 
-          <div className="my-4 flex items-center gap-2 text-xs font-semibold text-[#111111] sm:text-sm">
-            <span>our boutique</span>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6E6A63]" />
-            <span className="truncate">{destinationLabel}</span>
-          </div>
-
-          {/* 4/5-dot mini progress strip */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              {steps.map((step, idx) => (
-                <span
-                  key={step.key}
-                  className={`h-2.5 w-2.5 rounded-full ${
-                    idx <= activeStepIndex ? "bg-[#111111]" : "bg-[#DED9D0]"
-                  }`}
-                />
-              ))}
+          {completedAt ? (
+            <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-xs font-semibold text-emerald-700">
+              Order completed. Thank you for shopping with OgoBest.
+            </p>
+          ) : showConfirm ? (
+            <div className="mt-4 space-y-2.5 rounded-xl bg-[#F7F5F2] p-4 text-xs text-[#4D4942]">
+              <p className="font-semibold text-[#111111]">Did you receive everything?</p>
+              <p>
+                Tap below to confirm. If you don&apos;t, we&apos;ll close this order automatically 3 days after delivery.
+              </p>
+              {confirmError && (
+                <p role="alert" className="text-red-700">
+                  {confirmError}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleConfirmReceived}
+                disabled={confirming}
+                className="h-10 rounded-full bg-[#111111] px-5 text-xs font-semibold text-white hover:bg-[#2A2A2A] disabled:opacity-60"
+              >
+                {confirming ? "Confirming…" : "I received my order"}
+              </button>
             </div>
-            <span className="rounded-full bg-[#F7F5F2] px-3 py-1 text-[11px] font-semibold text-[#111111]">
-              {statusLabel}
-            </span>
-          </div>
+          ) : (
+            <p className="mt-4 text-xs text-[#5D5952]">
+              Once your order is delivered, you can confirm you received it here.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col justify-between rounded-2xl border border-[#ECE8E1] bg-surface p-5">
@@ -375,16 +393,21 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
           )}
         </div>
       </div>
+      )}
 
+      {view === "summary" && (
       <DeliveryRiderCard
         carrier={order.carrierInfo}
         status={order.trackingStatus}
         orderCode={order.orderCode}
         buyerName={order.customer.fullName}
       />
+      )}
 
       {/* Bottom Row: Timestamped Timeline + Package Items */}
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+        {view === "details" && (
+        <>
         {/* Checkpoint History */}
         <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6 lg:col-span-7">
           <h2 className="font-sans text-base font-bold text-[#111111]">
@@ -444,58 +467,48 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
           </ol>
         </div>
 
+        {/* Sellers in this order: each shop name, its state with a location icon, and its delivery status */}
+        <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6 lg:col-span-5">
+          <h2 className="font-sans text-base font-bold text-[#111111]">Sellers in this order</h2>
+          {order.sellerIds && order.sellerIds.length > 0 ? (
+            <ul className="mt-4 divide-y divide-[#ECE8E1]">
+              {order.sellerIds.map((sellerId) => {
+                const delivery = order.sellerDeliveries?.[sellerId];
+                const location = order.sellerLocations?.[sellerId];
+                return (
+                  <li key={sellerId} className="flex items-start justify-between gap-3 py-3.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#111111]">{order.sellerNames?.[sellerId] ?? "Seller"}</p>
+                      {location && (
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-[#6E6A63]">
+                          <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          {location}
+                        </p>
+                      )}
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[#F7F5F2] px-3 py-1 text-[11px] font-semibold text-[#111111]">
+                      {SELLER_DELIVERY_LABELS[delivery?.status ?? "awaiting_packing"]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-4 text-xs text-[#6E6A63]">No sellers on this order.</p>
+          )}
+        </div>
+        </>
+        )}
+
         {/* Items & Support */}
-        <aside className="rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] p-6 lg:col-span-5">
+        {view === "summary" && (
+        <aside className="rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] p-6 lg:col-span-12">
           <h2 className="font-sans text-base font-bold text-[#111111]">
             Items in This Order
           </h2>
 
-          {showConfirm && (
-            <div className="mt-4 space-y-2 rounded-xl bg-white p-4 text-xs text-[#4D4942]">
-              <p className="font-semibold text-[#111111]">Did you receive everything?</p>
-              <p>
-                Tap below to confirm. If you don&apos;t, we&apos;ll close this order automatically 3 days after delivery.
-              </p>
-              {confirmError && (
-                <p role="alert" className="text-red-700">
-                  {confirmError}
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={handleConfirmReceived}
-                disabled={confirming}
-                className="h-10 rounded-full bg-[#111111] px-5 text-xs font-semibold text-white hover:bg-[#2A2A2A] disabled:opacity-60"
-              >
-                {confirming ? "Confirming…" : "I received my order"}
-              </button>
-            </div>
-          )}
-          {completedAt && (
-            <p className="mt-4 rounded-xl bg-emerald-50 p-4 text-xs font-semibold text-emerald-700">
-              Order completed. Thank you for shopping with OgoBest.
-            </p>
-          )}
-
           {order.refunds && order.refunds.length > 0 && (
             <RefundSection orderCode={order.orderCode} phone={order.customer.phone} refunds={order.refunds} />
-          )}
-
-          {order.sellerIds && order.sellerIds.length > 0 && (
-            <div className="mt-4 space-y-2.5">
-              <p className="text-xs font-semibold text-[#111111]">Delivery by seller</p>
-              {order.sellerIds.map((sellerId) => {
-                const delivery = order.sellerDeliveries?.[sellerId];
-                return (
-                  <div key={sellerId} className="rounded-xl bg-white p-3.5 text-xs">
-                    <p className="font-semibold text-[#111111]">{order.sellerNames?.[sellerId] ?? "Seller"}</p>
-                    <p className="mt-0.5 text-[#4D4942]">
-                      {SELLER_DELIVERY_LABELS[delivery?.status ?? "awaiting_packing"]}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
           )}
 
           <ul className="mt-4 divide-y divide-[#E4DFD6]">
@@ -561,6 +574,7 @@ export function OrderTrackingView({ order }: OrderTrackingViewProps) {
             WhatsApp Support ({STORE_INFO.phoneDisplay})
           </a>
         </aside>
+        )}
       </div>
     </div>
   );

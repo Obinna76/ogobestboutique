@@ -1,6 +1,7 @@
 import "server-only";
 import type { Firestore } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { stateName } from "@/lib/constants/nigeria-states";
 import type { Order } from "@/types/store";
 
 /** Last 10 digits, so "0803…", "+234803…" and "234803…" all match. */
@@ -32,12 +33,18 @@ export async function findOrderByCodeAndPhone(
   return withSellerNames(db, order);
 }
 
-/** Adds each seller's business name. Only names are added, not bank or other private seller details. */
+/**
+ * Adds each seller's business name and state. Only those two are added, never the street address,
+ * bank or other private seller details.
+ */
 async function withSellerNames(db: Firestore, order: Order): Promise<Order> {
   if (order.sellerIds && order.sellerIds.length > 0) {
     const sellerSnaps = await Promise.all(order.sellerIds.map((id) => db.collection("sellers").doc(id).get()));
     order.sellerNames = Object.fromEntries(
       sellerSnaps.map((s) => [s.id, (s.data()?.businessName as string | undefined) ?? "Seller"]),
+    );
+    order.sellerLocations = Object.fromEntries(
+      sellerSnaps.map((s) => [s.id, stateName((s.data()?.state as string | undefined) ?? "")]),
     );
   }
   return order;

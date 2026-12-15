@@ -238,6 +238,8 @@ export interface Order {
   shopPickups?: Record<string, ShopPickup>;
   /** Seller business names, keyed by seller ID. Added only when a customer looks up an order; never stored. */
   sellerNames?: Record<string, string>;
+  /** Seller state names, keyed by seller ID. Added only on lookup, never stored. Used to show where each shop is. */
+  sellerLocations?: Record<string, string>;
   /** When every seller in the order has marked their part delivered. Starts the 3-day window. */
   deliveredAt?: string;
   /** When payment was confirmed. Starts the 48-hour delivery deadline. */
