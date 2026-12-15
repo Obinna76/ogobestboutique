@@ -6,9 +6,22 @@ import { PackageSearch, Search } from "lucide-react";
 import { fetchMyOrders, lookupOrder, saveTrackingSession } from "@/lib/tracking/order-lookup";
 import { useAccountStore } from "@/lib/store/account-store";
 import { TRACKING_STAGE_LABELS } from "@/lib/constants/store";
-import { formatNaira } from "@/lib/utils/currency";
 import type { Order } from "@/types/store";
 import { OrderTrackingView } from "@/components/tracking/OrderTrackingView";
+import { TrackingCard, type DotTone } from "@/components/ui/TrackingCard";
+
+/**
+ * The list dot for one order: yellow while payment is not confirmed, green while still moving,
+ * grey once complete, red if cancelled.
+ */
+function orderTone(order: Order): DotTone {
+  if (order.trackingStatus === "cancelled") return "failed";
+  if (order.trackingStatus === "delivered" || order.trackingStatus === "picked_up" || order.completedAt) return "idle";
+  if (order.paymentStatus === "awaiting_transfer" || order.paymentStatus === "pending") return "waiting";
+  // Steady green until the parcel is actually moving; only then does the dot pulse.
+  if (order.trackingStatus === "in_transit" || order.trackingStatus === "out_for_delivery") return "active";
+  return "ready";
+}
 
 export function TrackOrderClient() {
   const [orderCode, setOrderCode] = useState("");
@@ -154,25 +167,30 @@ export function TrackOrderClient() {
               </p>
             )}
             {myOrders && myOrders.length > 0 && (
-              <ul className="mt-4 divide-y divide-[#ECE8E1] rounded-2xl border border-[#ECE8E1] bg-white">
-                {myOrders.map((order) => (
-                  <li key={order.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-mono text-xs font-semibold text-[#111111]">{order.orderCode}</p>
-                      <p className="text-xs text-[#6E6A63]">
-                        {new Date(order.createdAt).toLocaleDateString("en-NG")} · {formatNaira(order.totalKobo)} ·{" "}
-                        {TRACKING_STAGE_LABELS[order.trackingStatus]}
-                      </p>
-                    </div>
-                    <Link
+              <div className="mt-4 space-y-3">
+                {myOrders.map((order) => {
+                  const tone = orderTone(order);
+                  return (
+                    <TrackingCard
+                      key={order.id}
+                      compact
+                      code={order.orderCode}
+                      subtitle={new Date(order.createdAt).toLocaleString("en-NG", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                      location={order.currentLocation}
+                      status={tone === "waiting" ? "Payment awaiting confirmation" : TRACKING_STAGE_LABELS[order.trackingStatus]}
+                      active={tone === "active"}
+                      tone={tone}
                       href={`/orders/${order.id}`}
-                      className="rounded-full border border-[#111111] px-4 py-1.5 text-xs font-semibold text-[#111111] hover:bg-[#111111] hover:text-white"
-                    >
-                      View order
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+                    />
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
