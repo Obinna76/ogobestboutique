@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { verifyUserRequest } from "@/lib/firebase/require-user";
 import { resolveBankAccount } from "@/lib/paystack/client";
-import { createSellerApplication, getSellerById } from "@/lib/sellers/sellers";
-import { sellerApplicationSchema } from "@/lib/sellers/schema";
+import { createSellerApplication, getSellerById, updateSellerProfile } from "@/lib/sellers/sellers";
+import { sellerApplicationSchema, sellerProfileSchema } from "@/lib/sellers/schema";
 import { getIntegrationReadiness } from "@/lib/utils/env";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,24 @@ export async function GET(request: Request) {
 
   const seller = await getSellerById(check.uid);
   return NextResponse.json({ seller });
+}
+
+/** The seller edits their own business name, address and WhatsApp number. */
+export async function PATCH(request: Request) {
+  const check = await verifyUserRequest(request);
+  if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
+  const parsed = sellerProfileSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the form and try again." }, { status: 400 });
+  }
+  try {
+    const seller = await updateSellerProfile(check.uid, parsed.data);
+    if (!seller) return NextResponse.json({ error: "You have not applied to sell yet." }, { status: 404 });
+    return NextResponse.json({ seller });
+  } catch (error) {
+    console.error("[seller-profile]", error);
+    return NextResponse.json({ error: "Could not save your details. Try again." }, { status: 500 });
+  }
 }
 
 /** Submit a seller application. The account is checked with Paystack before saving. */

@@ -1,0 +1,25 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { verifyAdminRequest } from "@/lib/firebase/require-admin";
+import { setOfficerStatus } from "@/lib/officers/officers";
+
+export const dynamic = "force-dynamic";
+
+const bodySchema = z.object({ status: z.enum(["approved", "rejected"]) });
+
+/** Admin: approve or reject a collection officer application. */
+export async function PATCH(request: Request, { params }: { params: Promise<{ officerId: string }> }) {
+  const check = await verifyAdminRequest(request);
+  if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
+  const { officerId } = await params;
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Choose approved or rejected." }, { status: 400 });
+  try {
+    const officer = await setOfficerStatus(officerId, parsed.data.status);
+    if (!officer) return NextResponse.json({ error: "Officer not found." }, { status: 404 });
+    return NextResponse.json({ officer });
+  } catch (error) {
+    console.error("[officer-status]", error);
+    return NextResponse.json({ error: "Could not update this officer." }, { status: 500 });
+  }
+}

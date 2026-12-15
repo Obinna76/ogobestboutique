@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import { RiderDashboard } from "@/components/rider/RiderDashboard";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Rider deliveries",
-  description: "Packages handed to you for delivery.",
-};
-
-export default function RiderPage() {
-  return <RiderDashboard />;
+/** The rider workspace moved to /partner/rider. Old links still work. */
+export default function LegacyRiderPage() {
+  redirect("/partner/rider");
 }

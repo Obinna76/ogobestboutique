@@ -1,7 +1,7 @@
 import "server-only";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { SELLER_AGREEMENT_VERSION } from "@/lib/sellers/agreement";
-import type { SellerApplicationInput } from "@/lib/sellers/schema";
+import type { SellerApplicationInput, SellerProfileInput } from "@/lib/sellers/schema";
 import type { Seller, SellerStatus } from "@/types/store";
 
 export const SELLERS_COLLECTION = "sellers";
@@ -34,6 +34,8 @@ export async function createSellerApplication(input: {
     businessName: input.application.businessName,
     businessAddress: input.application.businessAddress,
     state: input.application.state,
+    ownerName: input.application.ownerName,
+    phone: input.application.phone,
     whatsappNumber: input.application.whatsappNumber,
     bank: {
       bankCode: input.application.bankCode,
@@ -54,6 +56,21 @@ export async function createSellerApplication(input: {
   };
   await requireDb().collection(SELLERS_COLLECTION).doc(input.sellerId).create(seller);
   return seller;
+}
+
+/** A seller updates their own business name, address and WhatsApp number. */
+export async function updateSellerProfile(sellerId: string, input: SellerProfileInput): Promise<Seller | null> {
+  const ref = requireDb().collection(SELLERS_COLLECTION).doc(sellerId);
+  const snapshot = await ref.get();
+  if (!snapshot.exists) return null;
+  await ref.update({
+    businessName: input.businessName,
+    businessAddress: input.businessAddress,
+    phone: input.phone,
+    whatsappNumber: input.whatsappNumber,
+    updatedAt: new Date().toISOString(),
+  });
+  return getSellerById(sellerId);
 }
 
 export async function listSellers(): Promise<Seller[]> {

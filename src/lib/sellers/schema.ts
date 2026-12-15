@@ -4,8 +4,13 @@ import { normalizeNigerianWhatsApp } from "@/lib/utils/whatsapp";
 
 /** Shape of the seller application form. Shared by the browser form and the API route. */
 export const sellerApplicationSchema = z.object({
+  ownerName: z.string().trim().min(2, "Enter your full name.").max(120),
   businessName: z.string().trim().min(2, "Enter your business name.").max(120),
   businessAddress: z.string().trim().min(5, "Enter your business address.").max(300),
+  phone: z
+    .string()
+    .trim()
+    .refine((value) => normalizeNigerianWhatsApp(value) !== null, "Enter a valid Nigerian phone number, e.g. 08012345678."),
   state: z.string().refine(isNigerianStateId, "Choose the state your business is in."),
   whatsappNumber: z
     .string()
@@ -28,3 +33,13 @@ export const sellerApplicationSchema = z.object({
 });
 
 export type SellerApplicationInput = z.infer<typeof sellerApplicationSchema>;
+
+/** Fields a seller may edit on their own profile. Bank, state and approval are not editable here. */
+export const sellerProfileSchema = sellerApplicationSchema.pick({
+  businessName: true,
+  businessAddress: true,
+  phone: true,
+  whatsappNumber: true,
+});
+
+export type SellerProfileInput = z.infer<typeof sellerProfileSchema>;

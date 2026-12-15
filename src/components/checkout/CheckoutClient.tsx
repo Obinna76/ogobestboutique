@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { saveDeliveryAddress } from "@/lib/firebase/account";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import {
@@ -73,6 +74,7 @@ export function CheckoutClient() {
   const savedName = accountProfile?.name || accountUser?.displayName || "";
   const savedPhone = accountProfile?.phone || "";
   const savedEmail = accountProfile?.email || accountUser?.email || "";
+  const savedAddress = isSignedIn ? accountProfile?.address || "" : "";
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -84,7 +86,11 @@ export function CheckoutClient() {
   const deliveryTable = useDeliveryTable();
   const bankDetails = useBankTransferDetails();
   const deliveryState = chosenState || accountProfile?.state || "";
-  const [deliveryAddress, setDeliveryAddress] = useState("");
+  // The address starts as the saved one and stays editable for this order. Typing replaces it.
+  const [addressDraft, setAddressDraft] = useState("");
+  const [addressEdited, setAddressEdited] = useState(false);
+  const deliveryAddress = addressEdited ? addressDraft : savedAddress;
+  const addressChangedFromSaved = addressEdited && isSignedIn && addressDraft.trim() !== savedAddress.trim();
   const [deliveryNote, setDeliveryNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("paystack");
   const [fieldErrors, setFieldErrors] = useState<
@@ -142,7 +148,7 @@ export function CheckoutClient() {
       email: email.trim() || (isSignedIn ? savedEmail : ""),
       fulfillmentType,
       deliveryState,
-      deliveryAddress,
+      deliveryAddress: deliveryAddress.trim(),
       deliveryNote,
       paymentMethod: activePaymentMethod,
     });
@@ -194,6 +200,10 @@ export function CheckoutClient() {
       }
       clearCart();
       setSubmittedOrder(data.order);
+      // A changed address is remembered on the account for next time. A failure here never blocks the order.
+      if (addressChangedFromSaved && accountUser) {
+        saveDeliveryAddress(accountUser.uid, addressDraft).catch(() => undefined);
+      }
     } catch {
       setSubmitError("Network error. Check your connection and try again.");
     } finally {
@@ -729,7 +739,10 @@ export function CheckoutClient() {
                       id="deliveryAddress"
                       type="text"
                       value={deliveryAddress}
-                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      onChange={(e) => {
+                        setAddressDraft(e.target.value);
+                        setAddressEdited(true);
+                      }}
                       placeholder="e.g. 14 Chime Avenue, Ikeja, Lagos (near..."
                       className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
                     />
@@ -738,6 +751,15 @@ export function CheckoutClient() {
                         {fieldErrors.deliveryAddress}
                       </p>
                     )}
+                    <p className="mt-1 text-[11px] text-[#6E6A63]">
+                      {!isSignedIn
+                        ? "Edit this address for this order."
+                        : savedAddress && !addressEdited
+                          ? "From your account. You can change it for this order."
+                          : addressChangedFromSaved
+                            ? "This will also replace your saved address."
+                            : "Edit this address for this order."}
+                    </p>
                   </div>
 
                   <div>

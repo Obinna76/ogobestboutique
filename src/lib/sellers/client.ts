@@ -1,7 +1,7 @@
 import { getClientAuth } from "@/lib/firebase/client";
 import type { Product, Seller, SellerDeliveryStatus, SellerStatus } from "@/types/store";
 import type { SellerOrderView } from "@/lib/sellers/seller-orders";
-import type { SellerApplicationInput } from "@/lib/sellers/schema";
+import type { SellerApplicationInput, SellerProfileInput } from "@/lib/sellers/schema";
 
 export interface PaystackBankOption {
   name: string;
@@ -42,6 +42,11 @@ export async function submitSellerApplication(input: SellerApplicationInput): Pr
 export async function fetchBankOptions(): Promise<PaystackBankOption[]> {
   const data = await authedFetch<{ banks: PaystackBankOption[] }>("/api/sellers/banks");
   return data.banks;
+}
+
+export async function updateMySeller(input: SellerProfileInput): Promise<Seller> {
+  const data = await authedFetch<{ seller: Seller }>("/api/sellers", { method: "PATCH", body: JSON.stringify(input) });
+  return data.seller;
 }
 
 export async function fetchAdminSellers(): Promise<Seller[]> {

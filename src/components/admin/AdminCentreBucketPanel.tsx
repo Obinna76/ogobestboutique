@@ -38,11 +38,14 @@ export function AdminCentreBucketPanel({
   orders,
   sellers,
   centers,
+  handoverPath = "/api/admin/collection-buckets/handover",
 }: {
   stateId: string;
   orders: Order[];
-  sellers: Seller[];
-  centers: CollectionCenterView[];
+  sellers: Pick<Seller, "id" | "state" | "businessName">[];
+  centers: Pick<CollectionCenterView, "stateId" | "deliveryDays">[];
+  /** Where the bus-company hand-over is posted. Officers use their own route. */
+  handoverPath?: string;
 }) {
   const [drafts, setDrafts] = useState<Record<string, { company: string; waybill: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -113,7 +116,7 @@ export function AdminCentreBucketPanel({
     setError(null);
     setNotice(null);
     try {
-      const result = await postAdmin<{ handed: number }>("/api/admin/collection-buckets/handover", {
+      const result = await postAdmin<{ handed: number }>(handoverPath, {
         originStateId: stateId,
         destState: bucket.destState,
         bucketDate: bucket.date,

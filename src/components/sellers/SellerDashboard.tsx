@@ -138,11 +138,7 @@ export function SellerDashboard() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10">
-      <div className="rounded-3xl border border-[#ECE8E1] bg-surface p-6 sm:p-8">{children}</div>
-    </main>
-  );
+  return <div className="space-y-6">{children}</div>;
 }
 
 function SellerProductsTab() {

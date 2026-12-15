@@ -1,7 +1,8 @@
 import "server-only";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import type { Rider, RiderStatus } from "@/types/store";
-import type { RiderApplicationInput } from "@/lib/riders/schema";
+import type { RiderApplicationInput, RiderProfileInput } from "@/lib/riders/schema";
+import { FieldValue } from "firebase-admin/firestore";
 
 export const RIDERS_COLLECTION = "riders";
 
@@ -36,13 +37,31 @@ export async function createRiderApplication(input: {
     state: input.application.state,
     vehicleType: input.application.vehicleType,
     ...(input.application.plateNumber ? { plateNumber: input.application.plateNumber } : {}),
-    phone: input.application.whatsappNumber,
+    phone: input.application.phone,
     status: "pending",
     createdAt: now,
     updatedAt: now,
   };
   await requireDb().collection(RIDERS_COLLECTION).doc(input.uid).create(rider);
   return rider;
+}
+
+/** A rider updates their own details. Only the fields in riderProfileSchema change. */
+export async function updateRiderProfile(uid: string, input: RiderProfileInput): Promise<Rider | null> {
+  const ref = requireDb().collection(RIDERS_COLLECTION).doc(uid);
+  const snap = await ref.get();
+  if (!snap.exists) return null;
+  const now = new Date().toISOString();
+  const changes = {
+    name: input.name,
+    whatsappNumber: input.whatsappNumber,
+    phone: input.phone,
+    vehicleType: input.vehicleType,
+    plateNumber: input.plateNumber ? input.plateNumber : FieldValue.delete(),
+    updatedAt: now,
+  };
+  await ref.update(changes);
+  return getRiderById(uid);
 }
 
 export async function listRiders(): Promise<Rider[]> {

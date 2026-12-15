@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Heart, Menu, Search, ShoppingBag, ShieldCheck, Store, X } from "lucide-react";
+import { Heart, Menu, Search, ShoppingBag, ShieldCheck, Store, User, X } from "lucide-react";
 import { selectCartCount, useCartStore } from "@/lib/store/cart-store";
 import { useAccountStore } from "@/lib/store/account-store";
 import { fetchMySeller } from "@/lib/sellers/client";
@@ -14,7 +14,6 @@ const NAV_LINKS = [
   { label: "Collections", href: "/#categories" },
   { label: "Track Order", href: "/track" },
   { label: "Visit Us", href: "/visit-us" },
-  { label: "Sell With Us", href: "/sell" },
 ];
 
 const emptySubscribe = () => () => {};
@@ -51,10 +50,9 @@ export function Navbar() {
   }, [isSignedIn, isAdmin]);
 
   const mounted = useIsClient();
-  // Admins see their own store orders where sellers see "Sell With Us".
-  const links = isAdmin
-    ? NAV_LINKS.map((link) => (link.href === "/sell" ? { label: "Our Store Orders", href: "/admin?tab=store_orders" } : link))
-    : NAV_LINKS;
+  // Workers (sellers, riders, officers) open their own partner pages by URL, so no worker links here.
+  // Admins get a shortcut to their own store orders.
+  const links = isAdmin ? [...NAV_LINKS, { label: "Our Store Orders", href: "/admin?tab=store_orders" }] : NAV_LINKS;
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -143,7 +141,7 @@ export function Navbar() {
 
           {!isAdmin && isApprovedSeller && (
             <Link
-              href="/seller"
+              href="/partner/seller"
               className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
               aria-label="Seller dashboard"
               title="Seller dashboard"
@@ -151,6 +149,16 @@ export function Navbar() {
               <Store className="h-[18px] w-[18px] stroke-[1.75]" />
             </Link>
           )}
+
+          <button
+            type="button"
+            onClick={() => (isSignedIn ? router.push("/account") : openAuth("login"))}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
+            aria-label={isSignedIn ? "My account" : "Log in to your account"}
+            title={isSignedIn ? "My account" : "Log in"}
+          >
+            <User className="h-[18px] w-[18px] stroke-[1.75]" />
+          </button>
 
           <button
             type="button"

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyUserRequest } from "@/lib/firebase/require-user";
-import { createRiderApplication, getRiderById } from "@/lib/riders/riders";
-import { riderApplicationSchema } from "@/lib/riders/schema";
+import { createRiderApplication, getRiderById, updateRiderProfile } from "@/lib/riders/riders";
+import { riderApplicationSchema, riderProfileSchema } from "@/lib/riders/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +10,24 @@ export async function GET(request: Request) {
   const check = await verifyUserRequest(request);
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
   return NextResponse.json({ rider: await getRiderById(check.uid) });
+}
+
+/** The rider edits their own details. Name, WhatsApp, vehicle and plate only. */
+export async function PATCH(request: Request) {
+  const check = await verifyUserRequest(request);
+  if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
+  const parsed = riderProfileSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the form and try again." }, { status: 400 });
+  }
+  try {
+    const rider = await updateRiderProfile(check.uid, parsed.data);
+    if (!rider) return NextResponse.json({ error: "You have not applied to ride yet." }, { status: 404 });
+    return NextResponse.json({ rider });
+  } catch (error) {
+    console.error("[rider-profile]", error);
+    return NextResponse.json({ error: "Could not save your details. Try again." }, { status: 500 });
+  }
 }
 
 /** Submit a rider application. It waits for the admin to approve it. */

@@ -36,7 +36,7 @@ export function SellerOrderDetail({ orderId }: { orderId: string }) {
   }, [status, orderId]);
 
   const back = (
-    <Link href="/seller" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] hover:underline">
+    <Link href="/partner/seller" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] hover:underline">
       <ArrowLeft className="h-3.5 w-3.5" /> All orders
     </Link>
   );

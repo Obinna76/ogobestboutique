@@ -8,14 +8,18 @@ import {
   logInWithEmail,
   logInWithGoogle,
   normalizeNigerianPhone,
+  saveContactNumbers,
+  saveDeliveryAddress,
+  saveNearestBusStop,
   saveState,
-  savePhone,
   sendPasswordReset,
   signUpWithEmail,
 } from "@/lib/firebase/account";
 import { useAccountStore, type AuthView } from "@/lib/store/account-store";
-
 import { NIGERIAN_STATES } from "@/lib/constants/nigeria-states";
+import { EMPTY_ABOUT_YOU, aboutYouPartError } from "@/lib/registration/about-you";
+import { AboutYouFields, type AboutYouDraft } from "@/components/ui/AboutYouFields";
+import { Stepper, StepNav } from "@/components/ui/Stepper";
 
 const inputClass =
   "mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none";
@@ -26,6 +30,9 @@ const TITLES: Record<AuthView, string> = {
   reset: "Reset your password",
   phone: "One more step",
 };
+
+const SIGNUP_STEPS = [{ title: "Name" }, { title: "Contact" }, { title: "Delivery" }, { title: "Password" }];
+const LAST_SIGNUP_STEP = SIGNUP_STEPS.length - 1;
 
 export function AuthModal() {
   const open = useAccountStore((s) => s.authOpen);
@@ -45,7 +52,7 @@ export function AuthModal() {
       aria-modal="true"
       aria-label={TITLES[view]}
     >
-      <div className="relative w-full max-w-md rounded-3xl border border-[#ECE8E1] bg-surface p-7 shadow-xl">
+      <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-[#ECE8E1] bg-surface p-7 shadow-xl">
         <button
           type="button"
           onClick={closeAuth}
@@ -256,6 +263,7 @@ function LoginView({
   );
 }
 
+/** Two-step sign-up: 1 About you (name, phone, WhatsApp, email) → 2 Delivery & password. */
 function SignupView({
   initialEmail,
   onSuccess,
@@ -265,33 +273,86 @@ function SignupView({
   onLogin: () => void;
   initialEmail: string;
 }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [step, setStep] = useState(0);
+  const [about, setAbout] = useState<AboutYouDraft>({ ...EMPTY_ABOUT_YOU, email: initialEmail, sameAsPhone: true });
   const [state, setState] = useState("");
-  const [email, setEmail] = useState(initialEmail);
+  const [address, setAddress] = useState("");
+  const [busStop, setBusStop] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(event: FormEvent) {
+  /** Each step checks only its own fields, then moves on. The last step creates the account. */
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    const normalizedPhone = normalizeNigerianPhone(phone);
-    if (!normalizedPhone) {
+    if (step === 0 || step === 1) {
+      const problem = aboutYouPartError(about, step === 0 ? "identity" : "contact");
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
+    if (step === 2) {
+      if (!state) {
+        setError("Choose the state you live in.");
+        return;
+      }
+      if (address.trim().length < 5) {
+        setError("Enter your delivery address with a landmark.");
+        return;
+      }
+      if (busStop.trim().length < 3) {
+        setError("Enter the nearest bus stop to your address.");
+        return;
+      }
+    }
+    if (step < LAST_SIGNUP_STEP) {
+      setStep(step + 1);
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+    void create();
+  }
+
+  async function create() {
+    const phone = normalizeNigerianPhone(about.phone);
+    const whatsapp = normalizeNigerianPhone(about.sameAsPhone ? about.phone : about.whatsappNumber);
+    if (!phone) {
+      setStep(0);
       setError("Enter a valid Nigerian phone number, e.g. 08012345678.");
+      return;
+    }
+    if (!whatsapp) {
+      setStep(0);
+      setError("Enter a valid WhatsApp number, e.g. 08012345678.");
       return;
     }
     if (!state) {
       setError("Choose the state you live in.");
       return;
     }
+    if (address.trim().length < 5) {
+      setError("Enter your delivery address with a landmark.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
     setBusy(true);
     try {
       const user = await signUpWithEmail({
-        name,
-        email,
-        phone: normalizedPhone,
+        name: about.name,
+        email: about.email,
+        phone,
+        whatsapp,
         state,
+        address,
+        nearestBusStop: busStop,
         password,
       });
       await onSuccess(user);
@@ -304,64 +365,61 @@ function SignupView({
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        <Field label="Full name">
-          <input
-            type="text"
-            autoComplete="name"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Phone number(whatsapp)">
-          <input
-            type="tel"
-            autoComplete="tel"
-            required
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="08012345678"
-            className={inputClass}
-          />
-        </Field>
-        <Field label="State">
-          <StateSelect value={state} onChange={setState} />
-        </Field>
-  <Field label="Email">
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={inputClass}
-          />
-        </Field>
-        <Field label="Password (at least 6 characters)">
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={inputClass}
-          />
-        </Field>
-        <button
-          type="submit"
-          disabled={busy}
-          className="h-11 w-full rounded-full bg-[#111111] text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] disabled:opacity-60"
-        >
-          {busy ? "Creating account…" : "Create Account"}
-        </button>
-        <ErrorBox message={error} />
-      </form>
+      <div className="mt-5">
+        <Stepper steps={SIGNUP_STEPS} current={step} />
+      </div>
+      <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+        {step === 0 && <AboutYouFields value={about} onChange={setAbout} part="identity" />}
+        {step === 1 && <AboutYouFields value={about} onChange={setAbout} part="contact" />}
 
-      <Divider />
-      <GoogleButton onSuccess={onSuccess} disabled={busy} />
+        {step === 2 && (
+          <div className="space-y-5">
+            <Field label="State">
+              <StateSelect value={state} onChange={setState} />
+            </Field>
+            <Field label="Delivery address (street and landmark)">
+              <input
+                type="text"
+                autoComplete="street-address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="e.g. 14 Chime Avenue, near the petrol station"
+                className={inputClass}
+              />
+              <span className="mt-1 block text-[11px] text-[#6E6A63]">We pre-fill this at checkout. You can change it for any order.</span>
+            </Field>
+            <Field label="Nearest bus stop">
+              <input
+                type="text"
+                value={busStop}
+                onChange={(e) => setBusStop(e.target.value)}
+                placeholder="e.g. Chime Avenue bus stop"
+                className={inputClass}
+              />
+            </Field>
+          </div>
+        )}
+
+        {step === 3 && (
+          <Field label="Password (at least 6 characters)">
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+        )}
+
+        <ErrorBox message={error} />
+        <StepNav
+          onBack={step > 0 ? () => { setError(null); setStep(step - 1); } : undefined}
+          nextLabel={step === LAST_SIGNUP_STEP ? "Create Account" : "Next"}
+          busy={busy}
+        />
+      </form>
 
       <p className="mt-6 text-center text-xs text-[#6E6A63]">
         Already have an account?{" "}
@@ -434,9 +492,14 @@ function ResetView({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** Shown once after Google sign-in when the account has no phone, WhatsApp, state or address yet. */
 function PhoneView({ uid, onSaved }: { uid: string; onSaved: () => void }) {
   const [phone, setPhone] = useState("");
+  const [sameAsPhone, setSameAsPhone] = useState(true);
+  const [whatsapp, setWhatsapp] = useState("");
   const [state, setState] = useState("");
+  const [address, setAddress] = useState("");
+  const [busStop, setBusStop] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -448,14 +511,29 @@ function PhoneView({ uid, onSaved }: { uid: string; onSaved: () => void }) {
       setError("Enter a valid Nigerian phone number, e.g. 08012345678.");
       return;
     }
+    const normalizedWhatsapp = sameAsPhone ? normalized : normalizeNigerianPhone(whatsapp);
+    if (!normalizedWhatsapp) {
+      setError("Enter a valid WhatsApp number, e.g. 08012345678.");
+      return;
+    }
     if (!state) {
       setError("Choose the state you live in.");
       return;
     }
+    if (address.trim().length < 5) {
+      setError("Enter your delivery address with a landmark.");
+      return;
+    }
+    if (busStop.trim().length < 3) {
+      setError("Enter the nearest bus stop to your address.");
+      return;
+    }
     setBusy(true);
     try {
-      await savePhone(uid, normalized);
+      await saveContactNumbers(uid, normalized, normalizedWhatsapp);
       await saveState(uid, state);
+      await saveDeliveryAddress(uid, address);
+      await saveNearestBusStop(uid, busStop);
       onSaved();
     } catch (caught) {
       setError(describeAuthError(caught));
@@ -467,7 +545,7 @@ function PhoneView({ uid, onSaved }: { uid: string; onSaved: () => void }) {
   return (
     <form onSubmit={handleSubmit} className="mt-5 space-y-4">
       <p className="text-xs text-[#6E6A63]">
-        Add your phone number so we can reach you about your orders.
+        Add your phone and WhatsApp numbers so we can reach you about your orders.
       </p>
       <Field label="Phone number">
         <input
@@ -475,13 +553,56 @@ function PhoneView({ uid, onSaved }: { uid: string; onSaved: () => void }) {
           autoComplete="tel"
           required
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onChange={(e) => {
+            setPhone(e.target.value);
+            if (sameAsPhone) setWhatsapp(e.target.value);
+          }}
           placeholder="08012345678"
           className={inputClass}
         />
       </Field>
+      <label className="flex items-center gap-2 text-xs text-[#4D4942]">
+        <input
+          type="checkbox"
+          checked={sameAsPhone}
+          onChange={(e) => setSameAsPhone(e.target.checked)}
+          className="h-4 w-4 accent-[#111111]"
+        />
+        My WhatsApp number is the same as my phone
+      </label>
+      {!sameAsPhone && (
+        <Field label="WhatsApp number">
+          <input
+            type="tel"
+            value={whatsapp}
+            onChange={(e) => setWhatsapp(e.target.value)}
+            placeholder="08012345678"
+            className={inputClass}
+          />
+        </Field>
+      )}
       <Field label="State">
         <StateSelect value={state} onChange={setState} />
+      </Field>
+      <Field label="Delivery address (street and landmark)">
+        <input
+          type="text"
+          autoComplete="street-address"
+          required
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="e.g. 14 Chime Avenue, near the petrol station"
+          className={inputClass}
+        />
+      </Field>
+      <Field label="Nearest bus stop">
+        <input
+          type="text"
+          value={busStop}
+          onChange={(e) => setBusStop(e.target.value)}
+          placeholder="e.g. Chime Avenue bus stop"
+          className={inputClass}
+        />
       </Field>
       <button
         type="submit"

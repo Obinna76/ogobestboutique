@@ -131,6 +131,21 @@ export interface Rider {
   updatedAt?: string;
 }
 
+/** A collection officer for one state. Approved by the admin; works only that state's centre. */
+export interface CollectionOfficer {
+  id: string;
+  email: string;
+  name: string;
+  /** Phone number for calls. */
+  phone?: string;
+  whatsappNumber: string;
+  /** The one state this officer works. Enforced on the server from this record, never from the client. */
+  state: string;
+  status: RiderStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface Handover {
   bucketDate: string;
   destinationState: string;
@@ -336,6 +351,10 @@ export interface Seller {
   businessAddress: string;
   /** Nigerian state id where the seller is based. Set at registration; only admin can change it. */
   state?: string;
+  /** The owner's full name. Set at registration. */
+  ownerName?: string;
+  /** Phone number for calls. Set at registration. */
+  phone?: string;
   /** WhatsApp number the seller can be reached on for collection. Set at registration. */
   whatsappNumber?: string;
   bank: SellerBankAccount;

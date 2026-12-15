@@ -12,11 +12,22 @@ import { useAccountStore } from "@/lib/store/account-store";
 export function StorefrontShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdminRoute = pathname.startsWith("/admin");
+  const isPartnerRoute = pathname.startsWith("/partner");
 
   useEffect(() => useAccountStore.getState().init(), []);
 
   if (isAdminRoute) {
     return <div className="min-h-screen bg-[#F7F5F2] text-ink">{children}</div>;
+  }
+
+  // Partner workspaces (riders, sellers, collection officers) have their own top nav, no storefront chrome.
+  if (isPartnerRoute) {
+    return (
+      <>
+        {children}
+        <AuthModal />
+      </>
+    );
   }
 
   return (

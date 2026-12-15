@@ -8,6 +8,7 @@ import { buildWhatsAppUrl, normalizeNigerianWhatsApp } from "@/lib/utils/whatsap
 import { WhatsAppLink } from "@/components/ui/WhatsAppLink";
 import { RiderApplyForm } from "@/components/rider/RiderApplyForm";
 import { fetchMyRider } from "@/lib/riders/client";
+import { EmptyState, ErrorLine, NoticeLine, PartnerCard, PartnerHeader, Section, StatTile } from "@/components/partner/ui";
 import type { Rider } from "@/types/store";
 
 type RiderStatus = "available" | "to_pickup" | "transit" | "out" | "delivered";
@@ -135,16 +136,16 @@ export function RiderDashboard() {
           ? "Your application is approved. Sign out and sign back in to open your deliveries."
           : "Your application is under review. We will tell you when you are approved.";
     return (
-      <main className="mx-auto max-w-md p-8 text-center">
+      <PartnerCard className="mx-auto max-w-md p-8 text-center">
         <h1 className="font-sans text-xl font-bold text-[#111111]">Rider application</h1>
         <p className="mt-2 text-sm text-[#6E6A63]">{message}</p>
-      </main>
+      </PartnerCard>
     );
   }
 
   if (gate !== "rider") {
     return (
-      <main className="mx-auto max-w-md p-8 text-center">
+      <PartnerCard className="mx-auto max-w-md p-8 text-center">
         <h1 className="font-sans text-xl font-bold text-[#111111]">Rider deliveries</h1>
         <p className="mt-2 text-sm text-[#6E6A63]">
           {"Sign in to apply to ride, or to see your deliveries if you are a rider."}
@@ -166,23 +167,24 @@ export function RiderDashboard() {
             Sign out
           </button>
         )}
-      </main>
+      </PartnerCard>
     );
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">
-      <h1 className="font-sans text-xl font-bold text-[#111111]">Your deliveries</h1>
-      {error && (
-        <p role="alert" className="text-xs text-red-700">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="text-xs text-emerald-700">
-          {notice}
-        </p>
-      )}
+    <div className="space-y-6">
+      <PartnerHeader
+        eyebrow="Rider workspace"
+        title="Your deliveries"
+        subtitle="Accept packages in your state, collect from shops, and mark each delivery when it reaches the buyer."
+      >
+        <StatTile label="Available" value={available.length} tone={available.length > 0 ? "alert" : "default"} />
+        <StatTile label="To pick up" value={toPickup.length} />
+        <StatTile label="On the way" value={inTransit.length + out.length} />
+        <StatTile label="Delivered" value={delivered.length} />
+      </PartnerHeader>
+      <ErrorLine message={error} />
+      <NoticeLine message={notice} />
 
       <Section title={`Available in your state (${available.length})`}>
         {available.length === 0 && <Empty text="No deliveries waiting to be accepted." />}
@@ -255,21 +257,12 @@ export function RiderDashboard() {
           <PackageRow key={`${p.orderId}:${p.sellerId}`} pkg={p} />
         ))}
       </Section>
-    </main>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <h2 className="text-sm font-bold text-[#111111]">{title}</h2>
-      <div className="space-y-2">{children}</div>
-    </section>
+    </div>
   );
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-2xl border border-[#ECE8E1] bg-white px-4 py-4 text-center text-xs text-[#6E6A63]">{text}</p>;
+  return <EmptyState text={text} />;
 }
 
 function PackageRow({
@@ -292,7 +285,7 @@ function PackageRow({
   // Shop packages show buyer details only after a rider has accepted them.
   const buyerHidden = pkg.kind === "shop" && !pkg.buyerName;
   return (
-    <div className="space-y-2 rounded-2xl border border-[#ECE8E1] bg-white p-4">
+    <PartnerCard>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[#111111]">
@@ -336,6 +329,6 @@ function PackageRow({
         )}
         {!buyerHidden && <WhatsAppLink href={waHref} />}
       </div>
-    </div>
+    </PartnerCard>
   );
 }

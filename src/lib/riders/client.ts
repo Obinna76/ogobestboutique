@@ -2,7 +2,7 @@
 
 import { getClientAuth } from "@/lib/firebase/client";
 import type { Rider, RiderStatus } from "@/types/store";
-import type { RiderApplicationInput } from "@/lib/riders/schema";
+import type { RiderApplicationInput, RiderProfileInput } from "@/lib/riders/schema";
 
 async function authedFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const user = getClientAuth().currentUser;
@@ -27,6 +27,10 @@ export async function fetchMyRider(): Promise<Rider | null> {
 
 export async function submitRiderApplication(input: RiderApplicationInput): Promise<Rider> {
   return (await authedFetch<{ rider: Rider }>("/api/riders", { method: "POST", body: JSON.stringify(input) })).rider;
+}
+
+export async function updateMyRider(input: RiderProfileInput): Promise<Rider> {
+  return (await authedFetch<{ rider: Rider }>("/api/riders", { method: "PATCH", body: JSON.stringify(input) })).rider;
 }
 
 export async function fetchAdminRiders(): Promise<Rider[]> {

@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import { SellerDashboard } from "@/components/sellers/SellerDashboard";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Seller Dashboard",
-  description: "Post your products and manage orders on OgoBest Boutique.",
-};
-
-export default function SellerPage() {
-  return <SellerDashboard />;
+/** The seller workspace moved to /partner/seller. Old links still work. */
+export default function LegacySellerPage() {
+  redirect("/partner/seller");
 }
