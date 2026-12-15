@@ -4,6 +4,8 @@ import { MapPin, Navigation } from "lucide-react";
 /**
  * Dark tracking card, matching the customer's tracking page: tracking number, current position,
  * and a status dot that pulses while the package is actively moving.
+ *
+ * `compact` is the list version: one flex row with the number on the left and the status on the right.
  */
 export function TrackingCard({
   code,
@@ -12,6 +14,7 @@ export function TrackingCard({
   active,
   href,
   footer,
+  compact = false,
 }: {
   code: string;
   location: string;
@@ -19,7 +22,36 @@ export function TrackingCard({
   active: boolean;
   href?: string;
   footer?: string;
+  compact?: boolean;
 }) {
+  const dot = (
+    <span className="relative flex h-2.5 w-2.5 shrink-0">
+      {active && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#A3E635] opacity-75" />}
+      <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${active ? "bg-[#A3E635]" : "bg-white/35"}`} />
+    </span>
+  );
+
+  if (compact) {
+    const row = (
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate font-mono text-xs font-semibold tracking-wider text-white/75 uppercase">{code}</p>
+        <div className="flex shrink-0 items-center gap-2">
+          {dot}
+          <span className="text-xs font-semibold text-white lowercase">{status}</span>
+        </div>
+      </div>
+    );
+    const compactClass = "relative block w-full overflow-hidden rounded-2xl bg-[#161616] px-5 py-4 text-left text-white";
+    if (href) {
+      return (
+        <Link href={href} className={`${compactClass} transition hover:ring-2 hover:ring-[#A3E635]/50`}>
+          {row}
+        </Link>
+      );
+    }
+    return <div className={compactClass}>{row}</div>;
+  }
+
   const body = (
     <>
       <div className="relative z-10">
@@ -37,10 +69,7 @@ export function TrackingCard({
         <div>
           <p className="text-[11px] text-white/55">Status</p>
           <div className="mt-1 inline-flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              {active && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#A3E635] opacity-75" />}
-              <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${active ? "bg-[#A3E635]" : "bg-white/35"}`} />
-            </span>
+            {dot}
             <span className="text-xs font-semibold text-white lowercase">{status}</span>
           </div>
           {footer && <p className="mt-1 text-[11px] text-white/60">{footer}</p>}

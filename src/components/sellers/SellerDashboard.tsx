@@ -226,13 +226,14 @@ function SellerOrdersTab({
           {error}
         </p>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-3">
         {orders.map((order) => {
           const stage = order.readyToPack ? order.delivery.status : null;
           return (
             <TrackingCard
               key={order.id}
-              code={`Order : ${order.orderCode}`}
+              compact
+              code={order.orderCode}
               location={sellerOrderStatusLabel(order)}
               status={stage ? SELLER_DELIVERY_LABELS[stage] : "awaiting payment"}
               footer={new Date(order.createdAt).toLocaleDateString("en-NG")}

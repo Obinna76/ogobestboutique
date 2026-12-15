@@ -252,13 +252,14 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
 
       <Section title={`Your buckets (${myBuckets.length})`}>
         {myBuckets.length === 0 && <EmptyState text="You have not accepted any buckets." />}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-3">
           {myBuckets.map((bucket) => {
             const open = bucket.packages.filter((p) => p.status !== "delivered");
             const outCount = open.filter((p) => p.status === "out").length;
             return (
               <TrackingCard
                 key={bucket.key}
+                compact
                 code={`Bucket : ${bucket.bucketDate || "—"}`}
                 location={outCount > 0 ? `${outCount} out for delivery` : `${open.length} with you, on the way`}
                 status={`${open.length} ${open.length === 1 ? "delivery" : "deliveries"}`}
@@ -273,10 +274,11 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
 
       <Section title={`Your single deliveries (${myShop.length})`}>
         {myShop.length === 0 && <EmptyState text="No single deliveries in progress." />}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-3">
           {myShop.map((p) => (
             <TrackingCard
               key={`${p.orderId}:${p.sellerId}`}
+              compact
               code={p.orderCode}
               location={currentPosition(p)}
               status={statusLabel(p)}
@@ -434,10 +436,11 @@ function BucketPage({
       )}
 
       <Section title={`Deliveries in this bucket (${bucket.packages.length})`}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-3">
           {mine.map((p) => (
             <TrackingCard
               key={`${p.orderId}:${p.sellerId}`}
+              compact
               code={p.orderCode}
               location={currentPosition(p)}
               status={statusLabel(p)}
