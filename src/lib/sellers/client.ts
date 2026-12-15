@@ -71,6 +71,11 @@ export async function setAdminSellerStatus(sellerId: string, status: SellerStatu
   return data.seller;
 }
 
+/** Admin: permanently delete a seller and their products. Fails when the seller has orders. */
+export async function deleteSellerAdmin(sellerId: string): Promise<void> {
+  await authedFetch(`/api/admin/sellers/${encodeURIComponent(sellerId)}`, { method: "DELETE" });
+}
+
 export async function fetchSellerProducts(): Promise<Product[]> {
   const data = await authedFetch<{ products: Product[] }>("/api/seller/products");
   return data.products;

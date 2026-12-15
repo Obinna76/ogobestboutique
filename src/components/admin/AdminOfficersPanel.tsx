@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fetchAdminOfficers, setOfficerStatusAdmin } from "@/lib/officers/client";
+import { deleteOfficerAdmin, fetchAdminOfficers, setOfficerStatusAdmin } from "@/lib/officers/client";
 import { stateName } from "@/lib/constants/nigeria-states";
 import type { CollectionOfficer } from "@/types/store";
 
@@ -54,6 +54,20 @@ export function AdminOfficersPanel() {
     }
   }
 
+  async function remove(officer: CollectionOfficer) {
+    if (!window.confirm(`Delete ${officer.name}? Their officer access is removed. This cannot be undone.`)) return;
+    setBusy(officer.id);
+    setError(null);
+    try {
+      await deleteOfficerAdmin(officer.id);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete this officer.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const pending = useMemo(() => officers.filter((o) => o.status === "pending"), [officers]);
   const approved = useMemo(() => officers.filter((o) => o.status === "approved"), [officers]);
   const rejected = useMemo(() => officers.filter((o) => o.status === "rejected"), [officers]);
@@ -75,7 +89,7 @@ export function AdminOfficersPanel() {
 
       <Group title={`Pending (${pending.length})`} empty="No applications waiting.">
         {pending.map((o) => (
-          <OfficerRow key={o.id} officer={o}>
+          <OfficerRow key={o.id} officer={o} onDelete={() => remove(o)} deleting={busy === o.id} disabled={busy !== null}>
             <button
               type="button"
               onClick={() => decide(o, "approved")}
@@ -98,14 +112,14 @@ export function AdminOfficersPanel() {
 
       <Group title={`Approved (${approved.length})`} empty="No approved collection officers yet.">
         {approved.map((o) => (
-          <OfficerRow key={o.id} officer={o} />
+          <OfficerRow key={o.id} officer={o} onDelete={() => remove(o)} deleting={busy === o.id} disabled={busy !== null} />
         ))}
       </Group>
 
       {rejected.length > 0 && (
         <Group title={`Rejected (${rejected.length})`} empty="">
           {rejected.map((o) => (
-            <OfficerRow key={o.id} officer={o} />
+            <OfficerRow key={o.id} officer={o} onDelete={() => remove(o)} deleting={busy === o.id} disabled={busy !== null} />
           ))}
         </Group>
       )}
@@ -125,7 +139,19 @@ function Group({ title, empty, children }: { title: string; empty: string; child
   );
 }
 
-function OfficerRow({ officer, children }: { officer: CollectionOfficer; children?: React.ReactNode }) {
+function OfficerRow({
+  officer,
+  children,
+  onDelete,
+  deleting,
+  disabled,
+}: {
+  officer: CollectionOfficer;
+  children?: React.ReactNode;
+  onDelete: () => void;
+  deleting: boolean;
+  disabled: boolean;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
@@ -134,7 +160,17 @@ function OfficerRow({ officer, children }: { officer: CollectionOfficer; childre
           {officer.whatsappNumber} · {officer.email} · Centre: {stateName(officer.state)}
         </p>
       </div>
-      <div className="flex items-center gap-2">{children}</div>
+      <div className="flex items-center gap-2">
+        {children}
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={disabled}
+          className="rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-semibold text-red-700 disabled:opacity-40"
+        >
+          {deleting ? "Deleting…" : "Delete"}
+        </button>
+      </div>
     </div>
   );
 }

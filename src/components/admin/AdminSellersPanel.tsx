@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { fetchAdminSellers, setAdminSellerStatus } from "@/lib/sellers/client";
+import { deleteSellerAdmin, fetchAdminSellers, setAdminSellerStatus } from "@/lib/sellers/client";
 import type { Product, Seller, SellerStatus } from "@/types/store";
 
 const STATUS_STYLE: Record<SellerStatus, string> = {
@@ -61,6 +61,20 @@ export function AdminSellersPanel({ products = [] }: { products?: Product[] }) {
       setSellers((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update this seller.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function removeSeller(seller: Seller) {
+    if (!window.confirm(`Delete ${seller.businessName} and all their products? This cannot be undone.`)) return;
+    setBusyId(seller.id);
+    setError(null);
+    try {
+      await deleteSellerAdmin(seller.id);
+      setSellers((prev) => prev.filter((s) => s.id !== seller.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete this seller.");
     } finally {
       setBusyId(null);
     }
@@ -195,6 +209,12 @@ export function AdminSellersPanel({ products = [] }: { products?: Product[] }) {
                         onClick={() => changeStatus(seller, "pending")}
                       />
                     )}
+                    <ActionButton
+                      label={busyId === seller.id ? "Deleting…" : "Delete"}
+                      tone="danger"
+                      disabled={busyId === seller.id}
+                      onClick={() => removeSeller(seller)}
+                    />
                   </div>
                 </div>
               )}
@@ -215,7 +235,7 @@ function ActionButton({
   label: string;
   onClick: () => void;
   disabled: boolean;
-  tone?: "dark" | "light";
+  tone?: "dark" | "light" | "danger";
 }) {
   return (
     <button
@@ -225,7 +245,9 @@ function ActionButton({
       className={`rounded-full px-4 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
         tone === "dark"
           ? "bg-[#111111] text-white hover:bg-[#2A2A2A]"
-          : "border border-[#DED9D0] text-[#111111] hover:border-[#111111]"
+          : tone === "danger"
+            ? "border border-red-200 text-red-700 hover:bg-red-50"
+            : "border border-[#DED9D0] text-[#111111] hover:border-[#111111]"
       }`}
     >
       {label}

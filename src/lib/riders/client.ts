@@ -40,3 +40,8 @@ export async function fetchAdminRiders(): Promise<Rider[]> {
 export async function setRiderStatusAdmin(riderId: string, status: Exclude<RiderStatus, "pending">): Promise<void> {
   await authedFetch(`/api/admin/riders/${encodeURIComponent(riderId)}`, { method: "PATCH", body: JSON.stringify({ status }) });
 }
+
+/** Admin: permanently delete a rider record and their rider access. */
+export async function deleteRiderAdmin(riderId: string): Promise<void> {
+  await authedFetch(`/api/admin/riders/${encodeURIComponent(riderId)}`, { method: "DELETE" });
+}

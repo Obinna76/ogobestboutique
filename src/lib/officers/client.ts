@@ -53,3 +53,8 @@ export async function fetchAdminOfficers(): Promise<CollectionOfficer[]> {
 export async function setOfficerStatusAdmin(officerId: string, status: Exclude<RiderStatus, "pending">): Promise<void> {
   await authedFetch(`/api/admin/collection-officers/${encodeURIComponent(officerId)}`, { method: "PATCH", body: JSON.stringify({ status }) });
 }
+
+/** Admin: permanently delete a collection officer record and their officer access. */
+export async function deleteOfficerAdmin(officerId: string): Promise<void> {
+  await authedFetch(`/api/admin/collection-officers/${encodeURIComponent(officerId)}`, { method: "DELETE" });
+}

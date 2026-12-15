@@ -2,10 +2,25 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { setOfficerStatus } from "@/lib/officers/officers";
+import { deleteOfficerRecord } from "@/lib/admin/delete-workers";
 
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({ status: z.enum(["approved", "rejected"]) });
+
+/** Admin: delete a collection officer record and their officer access. */
+export async function DELETE(request: Request, { params }: { params: Promise<{ officerId: string }> }) {
+  const check = await verifyAdminRequest(request);
+  if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
+  const { officerId } = await params;
+  try {
+    if (!(await deleteOfficerRecord(officerId))) return NextResponse.json({ error: "Officer not found." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("[officer-delete]", error);
+    return NextResponse.json({ error: "Could not delete this officer." }, { status: 500 });
+  }
+}
 
 /** Admin: approve or reject a collection officer application. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ officerId: string }> }) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fetchAdminRiders, setRiderStatusAdmin } from "@/lib/riders/client";
+import { deleteRiderAdmin, fetchAdminRiders, setRiderStatusAdmin } from "@/lib/riders/client";
 import type { Rider } from "@/types/store";
 
 /** Admin: rider applications waiting for approval, and the riders already approved. */
@@ -59,6 +59,20 @@ export function AdminRidersPanel({ onChanged }: { onChanged?: (riders: Rider[]) 
     }
   }
 
+  async function remove(rider: Rider) {
+    if (!window.confirm(`Delete ${rider.name}? Their rider access is removed. This cannot be undone.`)) return;
+    setBusy(rider.id);
+    setError(null);
+    try {
+      await deleteRiderAdmin(rider.id);
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete this rider.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const pending = useMemo(() => riders.filter((r) => r.status === "pending"), [riders]);
   const approved = useMemo(() => riders.filter((r) => (r.status ?? "approved") === "approved"), [riders]);
   const rejected = useMemo(() => riders.filter((r) => r.status === "rejected"), [riders]);
@@ -78,7 +92,7 @@ export function AdminRidersPanel({ onChanged }: { onChanged?: (riders: Rider[]) 
 
       <Group title={`Pending (${pending.length})`} empty="No applications waiting.">
         {pending.map((r) => (
-          <RiderRow key={r.id} rider={r}>
+          <RiderRow key={r.id} rider={r} onDelete={() => remove(r)} deleting={busy === r.id} disabled={busy !== null}>
             <button
               type="button"
               onClick={() => decide(r, "approved")}
@@ -101,14 +115,14 @@ export function AdminRidersPanel({ onChanged }: { onChanged?: (riders: Rider[]) 
 
       <Group title={`Approved (${approved.length})`} empty="No approved riders yet.">
         {approved.map((r) => (
-          <RiderRow key={r.id} rider={r} />
+          <RiderRow key={r.id} rider={r} onDelete={() => remove(r)} deleting={busy === r.id} disabled={busy !== null} />
         ))}
       </Group>
 
       {rejected.length > 0 && (
         <Group title={`Rejected (${rejected.length})`} empty="">
           {rejected.map((r) => (
-            <RiderRow key={r.id} rider={r} />
+            <RiderRow key={r.id} rider={r} onDelete={() => remove(r)} deleting={busy === r.id} disabled={busy !== null} />
           ))}
         </Group>
       )}
@@ -128,7 +142,19 @@ function Group({ title, empty, children }: { title: string; empty: string; child
   );
 }
 
-function RiderRow({ rider, children }: { rider: Rider; children?: React.ReactNode }) {
+function RiderRow({
+  rider,
+  children,
+  onDelete,
+  deleting,
+  disabled,
+}: {
+  rider: Rider;
+  children?: React.ReactNode;
+  onDelete: () => void;
+  deleting: boolean;
+  disabled: boolean;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
@@ -140,7 +166,17 @@ function RiderRow({ rider, children }: { rider: Rider; children?: React.ReactNod
           {rider.plateNumber ? ` · ${rider.plateNumber}` : ""}
         </p>
       </div>
-      <div className="flex items-center gap-2">{children}</div>
+      <div className="flex items-center gap-2">
+        {children}
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={disabled}
+          className="rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-semibold text-red-700 disabled:opacity-40"
+        >
+          {deleting ? "Deleting…" : "Delete"}
+        </button>
+      </div>
     </div>
   );
 }

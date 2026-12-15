@@ -2,10 +2,25 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { setRiderStatus } from "@/lib/riders/riders";
+import { deleteRiderRecord } from "@/lib/admin/delete-workers";
 
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({ status: z.enum(["approved", "rejected"]) });
+
+/** Admin: delete a rider record and their rider access. */
+export async function DELETE(request: Request, { params }: { params: Promise<{ riderId: string }> }) {
+  const check = await verifyAdminRequest(request);
+  if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
+  const { riderId } = await params;
+  try {
+    if (!(await deleteRiderRecord(riderId))) return NextResponse.json({ error: "Rider not found." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("[rider-delete]", error);
+    return NextResponse.json({ error: "Could not delete this rider." }, { status: 500 });
+  }
+}
 
 /** Admin: approve or reject a rider application. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ riderId: string }> }) {
