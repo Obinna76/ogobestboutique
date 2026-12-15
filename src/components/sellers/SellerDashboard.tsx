@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
 import {
   createSellerProductRequest,
@@ -13,7 +12,8 @@ import {
   setSellerVariantStockRequest,
   updateSellerProductRequest,
 } from "@/lib/sellers/client";
-import { SELLER_DELIVERY_STEPS, sellerOrderStatusLabel } from "@/lib/sellers/delivery-steps";
+import { SELLER_DELIVERY_LABELS, SELLER_DELIVERY_STEPS, sellerOrderStatusLabel } from "@/lib/sellers/delivery-steps";
+import { TrackingCard } from "@/components/ui/TrackingCard";
 import { useAccountStore } from "@/lib/store/account-store";
 import type { Product, Seller } from "@/types/store";
 import type { SellerOrderView } from "@/lib/sellers/seller-orders";
@@ -226,23 +226,22 @@ function SellerOrdersTab({
           {error}
         </p>
       )}
-      <ul className="divide-y divide-[#ECE8E1] overflow-hidden rounded-2xl border border-[#ECE8E1] bg-white">
-        {orders.map((order) => (
-          <li key={order.id}>
-            <Link
+      <div className="grid gap-4 sm:grid-cols-2">
+        {orders.map((order) => {
+          const stage = order.readyToPack ? order.delivery.status : null;
+          return (
+            <TrackingCard
+              key={order.id}
+              code={`Order : ${order.orderCode}`}
+              location={sellerOrderStatusLabel(order)}
+              status={stage ? SELLER_DELIVERY_LABELS[stage] : "awaiting payment"}
+              footer={new Date(order.createdAt).toLocaleDateString("en-NG")}
+              active={order.readyToPack && stage !== "delivered" && stage !== "cancelled"}
               href={`/seller/orders/${order.id}`}
-              className="flex items-center gap-4 px-5 py-4 transition hover:bg-[#F7F5F2]"
-            >
-              <span className="font-mono text-xs font-bold text-[#111111]">{order.orderCode}</span>
-              <span className="text-xs text-[#6E6A63]">{new Date(order.createdAt).toLocaleDateString("en-NG")}</span>
-              <span className="ml-auto rounded-full border border-[#DED9D0] bg-[#F7F5F2] px-3 py-1 text-xs font-semibold text-[#111111]">
-                {sellerOrderStatusLabel(order)}
-              </span>
-              <ChevronRight className="h-4 w-4 text-[#6E6A63]" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

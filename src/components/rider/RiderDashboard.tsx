@@ -1,55 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
 import { useAccountStore } from "@/lib/store/account-store";
 import { buildWhatsAppUrl, normalizeNigerianWhatsApp } from "@/lib/utils/whatsapp";
 import { WhatsAppLink } from "@/components/ui/WhatsAppLink";
 import { RiderApplyForm } from "@/components/rider/RiderApplyForm";
+import { TrackingCard } from "@/components/ui/TrackingCard";
+import {
+  bucketHref,
+  currentPosition,
+  deliveryHref,
+  groupBuckets,
+  isActive,
+  riderFetch,
+  statusLabel,
+  type RiderBucket,
+  type RiderPackage,
+} from "@/components/rider/rider-model";
 import { fetchMyRider } from "@/lib/riders/client";
 import { EmptyState, ErrorLine, NoticeLine, PartnerCard, PartnerHeader, Section, StatTile } from "@/components/partner/ui";
 import type { Rider } from "@/types/store";
 
-type RiderStatus = "available" | "to_pickup" | "transit" | "out" | "delivered";
-
-interface RiderPackage {
-  orderId: string;
-  orderCode: string;
-  sellerId: string;
-  sellerName: string;
-  kind: "handover" | "shop";
-  items: string[];
-  buyerName: string;
-  buyerPhone: string;
-  buyerState: string;
-  address: string;
-  note: string;
-  shopName?: string;
-  shopAddress?: string;
-  destState?: string;
-  bucketDate?: string;
-  company?: string;
-  status: RiderStatus;
-}
+/** Which screen of the rider workspace to show. */
+export type RiderView =
+  | { kind: "list" }
+  | { kind: "bucket"; bucketKey: string }
+  | { kind: "delivery"; orderId: string; sellerId: string };
 
 type GateState = "checking" | "rider" | "applicant" | "signed_out";
 
-async function riderFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const user = getClientAuth().currentUser;
-  if (!user) throw new Error("Please sign in again.");
-  const token = await user.getIdToken();
-  const response = await fetch(path, {
-    ...init,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) },
-  });
-  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? "Request failed.");
-  return data;
-}
-
-/** The rider's view: packages handed to them. Only the rider claim can see this. */
-export function RiderDashboard() {
+/** The rider's workspace: buckets and single deliveries, with a bucket page and a delivery page under it. */
+export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }) {
   const openAuth = useAccountStore((s) => s.openAuth);
   const [application, setApplication] = useState<Rider | null>(null);
   const [gate, setGate] = useState<GateState>(() => (isFirebaseClientConfigured() ? "checking" : "signed_out"));
@@ -76,16 +60,7 @@ export function RiderDashboard() {
     });
   }, []);
 
-  async function load() {
-    try {
-      const data = await riderFetch<{ packages: RiderPackage[] }>("/api/rider/packages");
-      setPackages(data.packages);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load your deliveries.");
-    }
-  }
-
-  // Load the rider’s packages once the rider claim is confirmed.
+  // Load the rider's packages once the rider claim is confirmed.
   useEffect(() => {
     if (gate !== "rider") return;
     let active = true;
@@ -100,6 +75,15 @@ export function RiderDashboard() {
       active = false;
     };
   }, [gate]);
+
+  async function load() {
+    try {
+      const data = await riderFetch<{ packages: RiderPackage[] }>("/api/rider/packages");
+      setPackages(data.packages);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load your deliveries.");
+    }
+  }
 
   async function act(key: string, path: string, body: unknown, done: string) {
     setBusy(key);
@@ -116,12 +100,35 @@ export function RiderDashboard() {
     }
   }
 
-  // Packages in this rider’s state that no rider has accepted yet.
-  const available = packages.filter((p) => p.status === "available");
-  const toPickup = packages.filter((p) => p.status === "to_pickup");
-  const inTransit = packages.filter((p) => p.status === "transit");
-  const out = packages.filter((p) => p.status === "out");
-  const delivered = packages.filter((p) => p.status === "delivered");
+  /** Accepts every package still open in a bucket. Each one is accepted separately, so a taken package is skipped. */
+  async function acceptBucket(bucket: RiderBucket) {
+    const open = bucket.packages.filter((p) => p.status === "available");
+    setBusy(`bucket:${bucket.key}`);
+    setError(null);
+    setNotice(null);
+    let accepted = 0;
+    let failure: string | null = null;
+    for (const pkg of open) {
+      try {
+        await riderFetch("/api/rider/accept", {
+          method: "POST",
+          body: JSON.stringify({ orderId: pkg.orderId, sellerId: pkg.sellerId, kind: "handover" }),
+        });
+        accepted += 1;
+      } catch (err) {
+        failure = err instanceof Error ? err.message : "Could not accept a delivery in this bucket.";
+      }
+    }
+    await load();
+    setBusy(null);
+    if (accepted > 0) setNotice(`You accepted ${accepted} ${accepted === 1 ? "delivery" : "deliveries"} from ${bucket.company}.`);
+    if (failure) setError(failure);
+  }
+
+  const buckets = useMemo(() => {
+    const interstate = packages.filter((p) => p.kind === "handover");
+    return groupBuckets(interstate);
+  }, [packages]);
 
   if (gate === "checking") return <p className="p-8 text-sm text-[#6E6A63]">Checking your access…</p>;
 
@@ -171,164 +178,386 @@ export function RiderDashboard() {
     );
   }
 
-  return (
+  const shell = (children: ReactNode) => (
     <div className="space-y-6">
+      <ErrorLine message={error} />
+      <NoticeLine message={notice} />
+      {children}
+    </div>
+  );
+
+  if (view.kind === "bucket") {
+    const bucket = buckets.find((b) => b.key === view.bucketKey);
+    return shell(<BucketPage bucket={bucket} busy={busy} onAccept={acceptBucket} />);
+  }
+
+  if (view.kind === "delivery") {
+    const pkg = packages.find((p) => p.orderId === view.orderId && p.sellerId === view.sellerId);
+    return shell(
+      <DeliveryPage
+        pkg={pkg}
+        busy={busy}
+        onAction={act}
+      />,
+    );
+  }
+
+  // List view
+  const availableBuckets = buckets.filter((b) => b.packages.some((p) => p.status === "available"));
+  const myBuckets = buckets.filter((b) => b.packages.some((p) => p.status !== "available" && p.status !== "delivered"));
+  const availableShop = packages.filter((p) => p.kind === "shop" && p.status === "available");
+  const myShop = packages.filter((p) => p.kind === "shop" && (p.status === "to_pickup" || p.status === "transit" || p.status === "out"));
+  const delivered = packages.filter((p) => p.status === "delivered");
+  const onTheWay = packages.filter((p) => p.status === "transit" || p.status === "out" || p.status === "to_pickup").length;
+  const waiting = availableBuckets.reduce((n, b) => n + b.packages.filter((p) => p.status === "available").length, 0) + availableShop.length;
+
+  return shell(
+    <>
       <PartnerHeader
         eyebrow="Rider workspace"
         title="Your deliveries"
-        subtitle="Accept packages in your state, collect from shops, and mark each delivery when it reaches the buyer."
+        subtitle="Accept buckets and single deliveries in your state, then track each one until it reaches the buyer."
       >
-        <StatTile label="Available" value={available.length} tone={available.length > 0 ? "alert" : "default"} />
-        <StatTile label="To pick up" value={toPickup.length} />
-        <StatTile label="On the way" value={inTransit.length + out.length} />
+        <StatTile label="Waiting" value={waiting} tone={waiting > 0 ? "alert" : "default"} />
+        <StatTile label="On the way" value={onTheWay} />
         <StatTile label="Delivered" value={delivered.length} />
       </PartnerHeader>
-      <ErrorLine message={error} />
-      <NoticeLine message={notice} />
 
-      <Section title={`Available in your state (${available.length})`}>
-        {available.length === 0 && <Empty text="No deliveries waiting to be accepted." />}
-        {available.map((p) => (
-          <PackageRow
+      <Section title={`Buckets waiting for you (${availableBuckets.length})`}>
+        {availableBuckets.length === 0 && <EmptyState text="No buckets waiting to be accepted." />}
+        {availableBuckets.map((bucket) => (
+          <BucketOfferCard key={bucket.key} bucket={bucket} busy={busy === `bucket:${bucket.key}`} disabled={busy !== null} onAccept={() => acceptBucket(bucket)} />
+        ))}
+      </Section>
+
+      <Section title={`Single deliveries waiting (${availableShop.length})`}>
+        {availableShop.length === 0 && <EmptyState text="No single deliveries waiting." />}
+        {availableShop.map((p) => (
+          <SingleOfferCard
             key={`${p.orderId}:${p.sellerId}`}
             pkg={p}
-            actionLabel={p.kind === "shop" ? "Accept pickup" : "Accept delivery"}
             busy={busy === `acc:${p.orderId}:${p.sellerId}`}
             disabled={busy !== null}
-            onAction={() =>
+            onAccept={() =>
               act(
                 `acc:${p.orderId}:${p.sellerId}`,
                 "/api/rider/accept",
-                { orderId: p.orderId, sellerId: p.sellerId, kind: p.kind },
-                p.kind === "shop"
-                  ? `${p.orderCode} is yours. Collect it from ${p.shopName ?? "the shop"}.`
-                  : `${p.orderCode} is yours. Pick it up from the bus company.`,
+                { orderId: p.orderId, sellerId: p.sellerId, kind: "shop" },
+                `${p.orderCode} is yours. Collect it from ${p.shopName ?? "the shop"}.`,
               )
             }
           />
         ))}
       </Section>
 
-      <Section title={`Go to the shop (${toPickup.length})`}>
-        {toPickup.length === 0 && <Empty text="No shop pickups waiting for you." />}
-        {toPickup.map((p) => (
-          <PackageRow
-            key={`${p.orderId}:${p.sellerId}`}
-            pkg={p}
-            actionLabel="Picked up from shop"
-            busy={busy === `pick:${p.orderId}:${p.sellerId}`}
-            disabled={busy !== null}
-            onAction={() => act(`pick:${p.orderId}:${p.sellerId}`, "/api/rider/shop-pickup", { orderId: p.orderId, sellerId: p.sellerId }, `${p.orderCode} is picked up. It is now on the way to the buyer.`)}
-          />
-        ))}
+      <Section title={`Your buckets (${myBuckets.length})`}>
+        {myBuckets.length === 0 && <EmptyState text="You have not accepted any buckets." />}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {myBuckets.map((bucket) => {
+            const open = bucket.packages.filter((p) => p.status !== "delivered");
+            const outCount = open.filter((p) => p.status === "out").length;
+            return (
+              <TrackingCard
+                key={bucket.key}
+                code={`Bucket : ${bucket.bucketDate || "—"}`}
+                location={outCount > 0 ? `${outCount} out for delivery` : `${open.length} with you, on the way`}
+                status={`${open.length} ${open.length === 1 ? "delivery" : "deliveries"}`}
+                footer={`${bucket.company}${bucket.destState ? ` · ${bucket.destState}` : ""}`}
+                active={open.some(isActive)}
+                href={bucketHref(bucket.key)}
+              />
+            );
+          })}
+        </div>
       </Section>
 
-      <Section title={`Accepted, on the way (${inTransit.length})`}>
-        {inTransit.length === 0 && <Empty text="No packages in transit." />}
-        {inTransit.map((p) => (
-          <PackageRow
-            key={`${p.orderId}:${p.sellerId}`}
-            pkg={p}
-            actionLabel="Out for delivery"
-            busy={busy === `out:${p.orderId}:${p.sellerId}`}
-            disabled={busy !== null}
-            onAction={() => act(`out:${p.orderId}:${p.sellerId}`, "/api/rider/out-for-delivery", { orderId: p.orderId, sellerId: p.sellerId }, `${p.orderCode} is out for delivery.`)}
-          />
-        ))}
+      <Section title={`Your single deliveries (${myShop.length})`}>
+        {myShop.length === 0 && <EmptyState text="No single deliveries in progress." />}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {myShop.map((p) => (
+            <TrackingCard
+              key={`${p.orderId}:${p.sellerId}`}
+              code={p.orderCode}
+              location={currentPosition(p)}
+              status={statusLabel(p)}
+              footer={p.buyerName ? `For ${p.buyerName}` : undefined}
+              active={isActive(p)}
+              href={deliveryHref(p)}
+            />
+          ))}
+        </div>
       </Section>
 
-      <Section title={`Out for delivery (${out.length})`}>
-        {out.length === 0 && <Empty text="Nothing out for delivery." />}
-        {out.map((p) => (
-          <PackageRow
-            key={`${p.orderId}:${p.sellerId}`}
-            pkg={p}
-            actionLabel="Delivered"
-            busy={busy === `done:${p.orderId}:${p.sellerId}`}
-            disabled={busy !== null}
-            onAction={() => act(`done:${p.orderId}:${p.sellerId}`, "/api/rider/delivered", { orderId: p.orderId, sellerId: p.sellerId }, `${p.orderCode} is delivered.`)}
-          />
-        ))}
-      </Section>
+      {delivered.length > 0 && (
+        <Section title={`Delivered (${delivered.length})`}>
+          <PartnerCard className="divide-y divide-[#ECE8E1] p-0">
+            {delivered.map((p) => (
+              <p key={`${p.orderId}:${p.sellerId}`} className="px-4 py-3 text-xs text-[#4D4942]">
+                {p.orderCode} · {p.buyerName || "Buyer"}
+              </p>
+            ))}
+          </PartnerCard>
+        </Section>
+      )}
+    </>,
+  );
+}
 
-      <Section title={`Delivered (${delivered.length})`}>
-        {delivered.length === 0 && <Empty text="No delivered packages yet." />}
-        {delivered.map((p) => (
-          <PackageRow key={`${p.orderId}:${p.sellerId}`} pkg={p} />
-        ))}
+/** A bucket waiting for a rider: its details are visible before accepting. */
+function BucketOfferCard({
+  bucket,
+  busy,
+  disabled,
+  onAccept,
+}: {
+  bucket: RiderBucket;
+  busy: boolean;
+  disabled: boolean;
+  onAccept: () => void;
+}) {
+  const open = bucket.packages.filter((p) => p.status === "available").length;
+  return (
+    <PartnerCard>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">Type: bucket · interstate</p>
+          <p className="mt-1 text-sm font-bold text-[#111111]">{bucket.company}</p>
+          <p className="text-xs text-[#4D4942]">
+            Bus date {bucket.bucketDate || "—"} · To {bucket.destState || "—"}
+          </p>
+          <p className="mt-1 text-xs font-semibold text-[#111111]">
+            {open} {open === 1 ? "delivery" : "deliveries"} in this bucket
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col gap-2">
+          <button
+            type="button"
+            onClick={onAccept}
+            disabled={disabled}
+            className="rounded-full bg-[#111111] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-40"
+          >
+            {busy ? "Accepting…" : "Accept bucket"}
+          </button>
+          <Link href={bucketHref(bucket.key)} className="rounded-full border border-[#DED9D0] px-4 py-2 text-center text-[11px] font-semibold text-[#111111]">
+            See deliveries
+          </Link>
+        </div>
+      </div>
+    </PartnerCard>
+  );
+}
+
+/** A single same-state delivery waiting for a rider: the type is shown before accepting. */
+function SingleOfferCard({
+  pkg,
+  busy,
+  disabled,
+  onAccept,
+}: {
+  pkg: RiderPackage;
+  busy: boolean;
+  disabled: boolean;
+  onAccept: () => void;
+}) {
+  return (
+    <PartnerCard>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">Type: single delivery · same state</p>
+          <p className="mt-1 text-sm font-bold text-[#111111]">
+            {pkg.orderCode} · {pkg.sellerName}
+          </p>
+          <p className="text-xs font-semibold text-[#111111]">
+            Collect from {pkg.shopName}
+            {pkg.shopAddress ? `, ${pkg.shopAddress}` : ""}
+          </p>
+          <p className="text-xs text-[#6E6A63]">Buyer details are shown after you accept.</p>
+          <p className="mt-1 text-[11px] text-[#6E6A63]">{pkg.items.join(", ")}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onAccept}
+          disabled={disabled}
+          className="shrink-0 rounded-full bg-[#111111] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-40"
+        >
+          {busy ? "Accepting…" : "Accept delivery"}
+        </button>
+      </div>
+    </PartnerCard>
+  );
+}
+
+/** The bucket page: every delivery inside, with the count. Accepted ones open their delivery page. */
+function BucketPage({
+  bucket,
+  busy,
+  onAccept,
+}: {
+  bucket: RiderBucket | undefined;
+  busy: string | null;
+  onAccept: (bucket: RiderBucket) => void;
+}) {
+  if (!bucket) {
+    return (
+      <div className="space-y-4">
+        <BackLink />
+        <EmptyState text="This bucket is not in your list any more." />
+      </div>
+    );
+  }
+  const open = bucket.packages.filter((p) => p.status === "available");
+  const mine = bucket.packages.filter((p) => p.status !== "available");
+  return (
+    <div className="space-y-6">
+      <BackLink />
+      <PartnerHeader
+        eyebrow="Bucket"
+        title={bucket.company}
+        subtitle={`Bus date ${bucket.bucketDate || "—"} · To ${bucket.destState || "—"}`}
+      >
+        <StatTile label="Deliveries" value={bucket.packages.length} />
+        <StatTile label="Open" value={open.length} tone={open.length > 0 ? "alert" : "default"} />
+      </PartnerHeader>
+
+      {open.length > 0 && (
+        <PartnerCard className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-[#4D4942]">Accepting takes all {open.length} open {open.length === 1 ? "delivery" : "deliveries"} in this bucket.</p>
+          <button
+            type="button"
+            onClick={() => onAccept(bucket)}
+            disabled={busy !== null}
+            className="rounded-full bg-[#111111] px-4 py-2 text-[11px] font-semibold text-white disabled:opacity-40"
+          >
+            {busy === `bucket:${bucket.key}` ? "Accepting…" : "Accept bucket"}
+          </button>
+        </PartnerCard>
+      )}
+
+      <Section title={`Deliveries in this bucket (${bucket.packages.length})`}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {mine.map((p) => (
+            <TrackingCard
+              key={`${p.orderId}:${p.sellerId}`}
+              code={p.orderCode}
+              location={currentPosition(p)}
+              status={statusLabel(p)}
+              footer={p.buyerName ? `For ${p.buyerName}` : undefined}
+              active={isActive(p)}
+              href={deliveryHref(p)}
+            />
+          ))}
+          {open.map((p) => (
+            <PartnerCard key={`${p.orderId}:${p.sellerId}`}>
+              <p className="text-sm font-semibold text-[#111111]">{p.orderCode}</p>
+              <p className="text-xs text-[#111111]">Buyer: {p.buyerName}</p>
+              <p className="text-xs text-[#6E6A63]">{p.address || "No address"}, {p.buyerState}</p>
+              {p.note && <p className="mt-1 text-xs font-semibold text-[#111111]">Note: {p.note}</p>}
+              <p className="mt-2 text-[11px] text-[#6E6A63]">{statusLabel(p)} · accept the bucket to take it</p>
+            </PartnerCard>
+          ))}
+        </div>
       </Section>
     </div>
   );
 }
 
-function Empty({ text }: { text: string }) {
-  return <EmptyState text={text} />;
-}
-
-function PackageRow({
+/** The delivery page: the tracking card for one package, its details, and the next action. */
+function DeliveryPage({
   pkg,
-  actionLabel,
   busy,
-  disabled,
   onAction,
 }: {
-  pkg: RiderPackage;
-  actionLabel?: string;
-  busy?: boolean;
-  disabled?: boolean;
-  onAction?: () => void;
+  pkg: RiderPackage | undefined;
+  busy: string | null;
+  onAction: (key: string, path: string, body: unknown, done: string) => Promise<void>;
 }) {
+  if (!pkg) {
+    return (
+      <div className="space-y-4">
+        <BackLink />
+        <EmptyState text="This delivery is not in your list any more." />
+      </div>
+    );
+  }
+  const key = `${pkg.orderId}:${pkg.sellerId}`;
+  const body = { orderId: pkg.orderId, sellerId: pkg.sellerId };
   const buyerWa = normalizeNigerianWhatsApp(pkg.buyerPhone);
   const waHref = buyerWa
     ? buildWhatsAppUrl(`Hello ${pkg.buyerName}, this is OgoBest Boutique delivering your order ${pkg.orderCode}.`, buyerWa)
     : null;
-  // Shop packages show buyer details only after a rider has accepted them.
-  const buyerHidden = pkg.kind === "shop" && !pkg.buyerName;
+
+  // The next action depends on where the package is in its journey.
+  let action: { label: string; path: string; done: string; key: string } | null = null;
+  if (pkg.kind === "shop" && pkg.status === "to_pickup") {
+    action = { label: "Picked up from shop", path: "/api/rider/shop-pickup", done: `${pkg.orderCode} is picked up. It is now on the way to the buyer.`, key: `pick:${key}` };
+  } else if (pkg.status === "transit") {
+    action = { label: "Out for delivery", path: "/api/rider/out-for-delivery", done: `${pkg.orderCode} is out for delivery.`, key: `out:${key}` };
+  } else if (pkg.status === "out") {
+    action = { label: "Delivered", path: "/api/rider/delivered", done: `${pkg.orderCode} is delivered.`, key: `done:${key}` };
+  }
+
   return (
-    <PartnerCard>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#111111]">
-            {pkg.orderCode} • {pkg.sellerName}
+    <div className="space-y-6">
+      <BackLink />
+      <div className="mx-auto max-w-md">
+        <TrackingCard
+          code={`Order : ${pkg.orderCode}`}
+          location={currentPosition(pkg)}
+          status={statusLabel(pkg)}
+          footer={pkg.kind === "shop" ? "Single delivery · from shop" : `Bucket delivery · ${pkg.company ?? "bus company"}`}
+          active={isActive(pkg)}
+        />
+      </div>
+
+      <PartnerCard className="mx-auto max-w-md space-y-3">
+        <p className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">Buyer</p>
+        <p className="text-sm font-semibold text-[#111111]">{pkg.buyerName || "—"}</p>
+        <p className="text-xs text-[#6E6A63]">
+          {pkg.address || "No address"}, {pkg.buyerState}
+        </p>
+        {pkg.note && <p className="text-xs font-semibold text-[#111111]">Note: {pkg.note}</p>}
+        <p className="text-[11px] text-[#6E6A63]">{pkg.items.join(", ")}</p>
+        {pkg.kind === "shop" && (
+          <p className="text-xs font-semibold text-[#111111]">
+            Collect from {pkg.shopName}
+            {pkg.shopAddress ? `, ${pkg.shopAddress}` : ""}
           </p>
-          {pkg.kind === "shop" && (
-            <p className="text-xs font-semibold text-[#111111]">
-              Pick up from {pkg.shopName}
-              {pkg.shopAddress ? `, ${pkg.shopAddress}` : ""}
-            </p>
-          )}
-          {buyerHidden ? (
-            <p className="text-xs text-[#6E6A63]">Buyer details are shown after you accept.</p>
-          ) : (
-            <>
-              <p className="text-xs text-[#111111]">Buyer: {pkg.buyerName}</p>
-              <p className="text-xs text-[#6E6A63]">
-                {pkg.address || "No address"}, {pkg.buyerState}
-              </p>
-              {pkg.note && <p className="mt-1 text-xs font-semibold text-[#111111]">Note: {pkg.note}</p>}
-            </>
-          )}
-          <p className="text-[11px] text-[#6E6A63]">{pkg.items.join(", ")}</p>
-        </div>
-        {actionLabel && onAction && (
+        )}
+        {pkg.kind === "handover" && pkg.company && (
+          <p className="text-xs text-[#4D4942]">
+            Bucket from {pkg.company}, bus date {pkg.bucketDate || "—"}
+          </p>
+        )}
+        {pkg.buyerPhone && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <a href={`tel:${pkg.buyerPhone.replace(/\s/g, "")}`} className="rounded-full border border-[#DED9D0] px-3 py-1.5 text-xs font-semibold text-[#111111]">
+              Call {pkg.buyerPhone}
+            </a>
+            <WhatsAppLink href={waHref} />
+          </div>
+        )}
+      </PartnerCard>
+
+      {action && (
+        <div className="mx-auto max-w-md">
           <button
             type="button"
-            onClick={onAction}
-            disabled={disabled}
-            className="shrink-0 rounded-full border border-[#111111] px-3 py-1.5 text-[11px] font-semibold text-[#111111] hover:bg-[#111111] hover:text-white disabled:opacity-40"
+            disabled={busy !== null}
+            onClick={() => onAction(action.key, action.path, body, action.done)}
+            className="h-11 w-full rounded-full bg-[#111111] text-xs font-semibold tracking-wide text-white disabled:opacity-40"
           >
-            {busy ? "Saving…" : actionLabel}
+            {busy === action.key ? "Saving…" : action.label}
           </button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {!buyerHidden && pkg.buyerPhone && (
-          <a href={`tel:${pkg.buyerPhone.replace(/\s/g, "")}`} className="rounded-full border border-[#DED9D0] px-3 py-1.5 text-xs font-semibold text-[#111111]">
-            Call {pkg.buyerPhone}
-          </a>
-        )}
-        {!buyerHidden && <WhatsAppLink href={waHref} />}
-      </div>
-    </PartnerCard>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BackLink() {
+  return (
+    <Link href="/partner/rider" className="text-xs font-semibold text-[#111111] hover:underline">
+      ← Back to your deliveries
+    </Link>
   );
 }
