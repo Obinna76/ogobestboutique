@@ -22,11 +22,15 @@ import {
 } from "@/components/rider/rider-model";
 import { fetchMyRider } from "@/lib/riders/client";
 import { EmptyState, ErrorLine, NoticeLine, PartnerCard, PartnerHeader, Section, StatTile } from "@/components/partner/ui";
+import { RiderHome, type RiderTab } from "@/components/rider/RiderHome";
+import { RIDER_SECTION_TITLES, riderSectionHref, type RiderSectionKey } from "@/components/rider/rider-sections";
 import type { Rider } from "@/types/store";
+import { ChevronRight } from "lucide-react";
 
 /** Which screen of the rider workspace to show. */
 export type RiderView =
   | { kind: "list" }
+  | { kind: "section"; section: RiderSectionKey }
   | { kind: "bucket"; bucketKey: string }
   | { kind: "delivery"; orderId: string; sellerId: string };
 
@@ -35,12 +39,14 @@ type GateState = "checking" | "rider" | "applicant" | "signed_out";
 /** The rider's workspace: buckets and single deliveries, with a bucket page and a delivery page under it. */
 export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }) {
   const openAuth = useAccountStore((s) => s.openAuth);
+  const profileName = useAccountStore((s) => s.profile?.name ?? "");
   const [application, setApplication] = useState<Rider | null>(null);
   const [gate, setGate] = useState<GateState>(() => (isFirebaseClientConfigured() ? "checking" : "signed_out"));
   const [packages, setPackages] = useState<RiderPackage[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<RiderTab>("home");
 
   useEffect(() => {
     if (!isFirebaseClientConfigured()) return;
@@ -130,6 +136,19 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
     return groupBuckets(interstate);
   }, [packages]);
 
+  const availableBuckets = buckets.filter((b) => b.packages.some((p) => p.status === "available"));
+  const myBuckets = buckets.filter((b) => b.packages.some((p) => p.status !== "available" && p.status !== "delivered"));
+  const availableShop = packages.filter((p) => p.kind === "shop" && p.status === "available");
+  const myShop = packages.filter((p) => p.kind === "shop" && (p.status === "to_pickup" || p.status === "transit" || p.status === "out"));
+  const delivered = packages.filter((p) => p.status === "delivered");
+  const sectionCounts: Record<RiderSectionKey, number> = {
+    "buckets-waiting": availableBuckets.length,
+    "singles-waiting": availableShop.length,
+    "my-buckets": myBuckets.length,
+    "my-singles": myShop.length,
+    delivered: delivered.length,
+  };
+
   if (gate === "checking") return <p className="p-8 text-sm text-[#6E6A63]">Checking your access…</p>;
 
   if (gate === "applicant") {
@@ -202,106 +221,159 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
     );
   }
 
-  // List view
-  const availableBuckets = buckets.filter((b) => b.packages.some((p) => p.status === "available"));
-  const myBuckets = buckets.filter((b) => b.packages.some((p) => p.status !== "available" && p.status !== "delivered"));
-  const availableShop = packages.filter((p) => p.kind === "shop" && p.status === "available");
-  const myShop = packages.filter((p) => p.kind === "shop" && (p.status === "to_pickup" || p.status === "transit" || p.status === "out"));
-  const delivered = packages.filter((p) => p.status === "delivered");
+  if (view.kind === "section") {
+    const title = RIDER_SECTION_TITLES[view.section];
+    return shell(
+      <div className="space-y-6">
+        <BackLink />
+        <Section title={`${title} (${sectionCounts[view.section]})`}>
+          {view.section === "buckets-waiting" && (
+            <>
+              {availableBuckets.length === 0 && <EmptyState text="No buckets waiting to be accepted." />}
+              {availableBuckets.map((bucket) => (
+                <BucketOfferCard key={bucket.key} bucket={bucket} busy={busy === `bucket:${bucket.key}`} disabled={busy !== null} onAccept={() => acceptBucket(bucket)} />
+              ))}
+            </>
+          )}
+          {view.section === "singles-waiting" && (
+            <>
+              {availableShop.length === 0 && <EmptyState text="No single deliveries waiting." />}
+              {availableShop.map((p) => (
+                <SingleOfferCard
+                  key={`${p.orderId}:${p.sellerId}`}
+                  pkg={p}
+                  busy={busy === `acc:${p.orderId}:${p.sellerId}`}
+                  disabled={busy !== null}
+                  onAccept={() =>
+                    act(
+                      `acc:${p.orderId}:${p.sellerId}`,
+                      "/api/rider/accept",
+                      { orderId: p.orderId, sellerId: p.sellerId, kind: "shop" },
+                      `${p.orderCode} is yours. Collect it from ${p.shopName ?? "the shop"}.`,
+                    )
+                  }
+                />
+              ))}
+            </>
+          )}
+          {view.section === "my-buckets" && (
+            <>
+              {myBuckets.length === 0 && <EmptyState text="You have not accepted any buckets." />}
+              <div className="space-y-3">
+                {myBuckets.map((bucket) => {
+                  const open = bucket.packages.filter((p) => p.status !== "delivered");
+                  const outCount = open.filter((p) => p.status === "out").length;
+                  return (
+                    <TrackingCard
+                      key={bucket.key}
+                      compact
+                      code={`Bucket : ${bucket.bucketDate || "—"}`}
+                      location={outCount > 0 ? `${outCount} out for delivery` : `${open.length} with you, on the way`}
+                      status={`${open.length} ${open.length === 1 ? "delivery" : "deliveries"}`}
+                      footer={`${bucket.company}${bucket.destState ? ` · ${bucket.destState}` : ""}`}
+                      active={open.some(isActive)}
+                      href={bucketHref(bucket.key)}
+                    />
+                  );
+                })}
+              </div>
+            </>
+          )}
+          {view.section === "my-singles" && (
+            <>
+              {myShop.length === 0 && <EmptyState text="No single deliveries in progress." />}
+              <div className="space-y-3">
+                {myShop.map((p) => (
+                  <TrackingCard
+                    key={`${p.orderId}:${p.sellerId}`}
+                    compact
+                    code={p.orderCode}
+                    location={currentPosition(p)}
+                    status={statusLabel(p)}
+                    footer={p.buyerName ? `For ${p.buyerName}` : undefined}
+                    active={isActive(p)}
+                    href={deliveryHref(p)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+          {view.section === "delivered" &&
+            (delivered.length === 0 ? (
+              <EmptyState text="No completed deliveries yet." />
+            ) : (
+              <PartnerCard className="divide-y divide-[#ECE8E1] p-0">
+                {delivered.map((p) => (
+                  <p key={`${p.orderId}:${p.sellerId}`} className="px-4 py-3 text-xs text-[#4D4942]">
+                    {p.orderCode} · {p.buyerName || "Buyer"}
+                  </p>
+                ))}
+              </PartnerCard>
+            ))}
+        </Section>
+      </div>,
+    );
+  }
+
+  // List view: each section is a button that opens its own page.
+  const activePackage = (() => {
+    const pkg = packages.find((p) => p.status === "out") ?? packages.find((p) => p.status === "transit" || p.status === "to_pickup");
+    if (!pkg) return null;
+    return {
+      code: pkg.orderCode,
+      location: currentPosition(pkg),
+      status: statusLabel(pkg),
+      footer: pkg.buyerName ? `For ${pkg.buyerName}` : undefined,
+      href: deliveryHref(pkg),
+    };
+  })();
   const onTheWay = packages.filter((p) => p.status === "transit" || p.status === "out" || p.status === "to_pickup").length;
   const waiting = availableBuckets.reduce((n, b) => n + b.packages.filter((p) => p.status === "available").length, 0) + availableShop.length;
 
+  const rows: Array<{ key: RiderSectionKey; hint: string }> = [
+    { key: "buckets-waiting", hint: "Accept a whole bucket" },
+    { key: "singles-waiting", hint: "Same-state deliveries to collect" },
+    { key: "my-buckets", hint: "Buckets you have accepted" },
+    { key: "my-singles", hint: "Single deliveries in progress" },
+    { key: "delivered", hint: "Completed deliveries" },
+  ];
+  const row = (key: RiderSectionKey, hint: string) => (
+    <Link
+      key={key}
+      href={riderSectionHref(key)}
+      className="flex items-center justify-between gap-4 rounded-3xl bg-white p-5 ring-1 ring-[#ECE8E1] transition hover:bg-[#F7F5F2]"
+    >
+      <div className="min-w-0">
+        <p className="font-sans text-sm font-bold text-[#111111]">{RIDER_SECTION_TITLES[key]}</p>
+        <p className="mt-0.5 text-xs text-[#6E6A63]">{hint}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <span className="font-sans text-lg font-extrabold text-[#111111]">{sectionCounts[key]}</span>
+        <ChevronRight className="h-4 w-4 text-[#6E6A63]" />
+      </div>
+    </Link>
+  );
+
+  // Each bar tab shows its own rows; the rows open the section pages.
+  const tabRows: Record<Exclude<RiderTab, "home">, RiderSectionKey[]> = {
+    offers: ["buckets-waiting", "singles-waiting"],
+    deliveries: ["my-buckets", "my-singles"],
+    delivered: ["delivered"],
+  };
+  const tabContent = tab === "home" ? null : <div className="space-y-3">{tabRows[tab].map((key) => row(key, rows.find((r) => r.key === key)?.hint ?? ""))}</div>;
+
   return shell(
-    <>
-      <PartnerHeader
-        eyebrow="Rider workspace"
-        title="Your deliveries"
-        subtitle="Accept buckets and single deliveries in your state, then track each one until it reaches the buyer."
-      >
-        <StatTile label="Waiting" value={waiting} tone={waiting > 0 ? "alert" : "default"} />
-        <StatTile label="On the way" value={onTheWay} />
-        <StatTile label="Delivered" value={delivered.length} />
-      </PartnerHeader>
-
-      <Section title={`Buckets waiting for you (${availableBuckets.length})`}>
-        {availableBuckets.length === 0 && <EmptyState text="No buckets waiting to be accepted." />}
-        {availableBuckets.map((bucket) => (
-          <BucketOfferCard key={bucket.key} bucket={bucket} busy={busy === `bucket:${bucket.key}`} disabled={busy !== null} onAccept={() => acceptBucket(bucket)} />
-        ))}
-      </Section>
-
-      <Section title={`Single deliveries waiting (${availableShop.length})`}>
-        {availableShop.length === 0 && <EmptyState text="No single deliveries waiting." />}
-        {availableShop.map((p) => (
-          <SingleOfferCard
-            key={`${p.orderId}:${p.sellerId}`}
-            pkg={p}
-            busy={busy === `acc:${p.orderId}:${p.sellerId}`}
-            disabled={busy !== null}
-            onAccept={() =>
-              act(
-                `acc:${p.orderId}:${p.sellerId}`,
-                "/api/rider/accept",
-                { orderId: p.orderId, sellerId: p.sellerId, kind: "shop" },
-                `${p.orderCode} is yours. Collect it from ${p.shopName ?? "the shop"}.`,
-              )
-            }
-          />
-        ))}
-      </Section>
-
-      <Section title={`Your buckets (${myBuckets.length})`}>
-        {myBuckets.length === 0 && <EmptyState text="You have not accepted any buckets." />}
-        <div className="space-y-3">
-          {myBuckets.map((bucket) => {
-            const open = bucket.packages.filter((p) => p.status !== "delivered");
-            const outCount = open.filter((p) => p.status === "out").length;
-            return (
-              <TrackingCard
-                key={bucket.key}
-                compact
-                code={`Bucket : ${bucket.bucketDate || "—"}`}
-                location={outCount > 0 ? `${outCount} out for delivery` : `${open.length} with you, on the way`}
-                status={`${open.length} ${open.length === 1 ? "delivery" : "deliveries"}`}
-                footer={`${bucket.company}${bucket.destState ? ` · ${bucket.destState}` : ""}`}
-                active={open.some(isActive)}
-                href={bucketHref(bucket.key)}
-              />
-            );
-          })}
-        </div>
-      </Section>
-
-      <Section title={`Your single deliveries (${myShop.length})`}>
-        {myShop.length === 0 && <EmptyState text="No single deliveries in progress." />}
-        <div className="space-y-3">
-          {myShop.map((p) => (
-            <TrackingCard
-              key={`${p.orderId}:${p.sellerId}`}
-              compact
-              code={p.orderCode}
-              location={currentPosition(p)}
-              status={statusLabel(p)}
-              footer={p.buyerName ? `For ${p.buyerName}` : undefined}
-              active={isActive(p)}
-              href={deliveryHref(p)}
-            />
-          ))}
-        </div>
-      </Section>
-
-      {delivered.length > 0 && (
-        <Section title={`Delivered (${delivered.length})`}>
-          <PartnerCard className="divide-y divide-[#ECE8E1] p-0">
-            {delivered.map((p) => (
-              <p key={`${p.orderId}:${p.sellerId}`} className="px-4 py-3 text-xs text-[#4D4942]">
-                {p.orderCode} · {p.buyerName || "Buyer"}
-              </p>
-            ))}
-          </PartnerCard>
-        </Section>
-      )}
-    </>,
+    <RiderHome
+      name={profileName}
+      waiting={waiting}
+      onTheWay={onTheWay}
+      delivered={delivered.length}
+      active={activePackage}
+      tab={tab}
+      onTab={setTab}
+    >
+      {tabContent}
+    </RiderHome>,
   );
 }
 
