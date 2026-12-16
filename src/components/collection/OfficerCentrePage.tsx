@@ -11,10 +11,11 @@ import { stateName } from "@/lib/constants/nigeria-states";
 import { buildSellerWhatsAppUrl } from "@/lib/utils/whatsapp";
 import { WhatsAppLink } from "@/components/ui/WhatsAppLink";
 import { AdminCentreBucketPanel } from "@/components/admin/AdminCentreBucketPanel";
-import { EmptyState, ErrorLine, NoticeLine, PartnerCard, PartnerHeader, PillTabs, Section, StatTile } from "@/components/partner/ui";
+import { EmptyState, ErrorLine, NoticeLine, PartnerCard, Section } from "@/components/partner/ui";
+import { CentreOverview } from "@/components/collection/CentreOverview";
 import type { Order, Seller } from "@/types/store";
 
-type Tab = "confirm" | "submit" | "bucket";
+type Tab = "overview" | "confirm" | "submit" | "bucket";
 
 const OUTSTANDING_LABEL: Record<OutstandingOrder["status"], string> = {
   awaiting_payment: "Waiting for payment",
@@ -34,7 +35,7 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("confirm");
+  const [tab, setTab] = useState<Tab>("overview");
 
   const load = useCallback(async () => {
     try {
@@ -146,24 +147,56 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
     );
   }
 
-  const tabs: { id: Tab; label: string; count: number }[] = [
-    { id: "confirm", label: "Confirm goods", count: awaiting.length },
-    { id: "submit", label: "Yet to submit", count: outstanding.length },
-    { id: "bucket", label: "Bucket", count: readyForBucket },
+  const navItems: { key: Tab; label: string; badge?: number }[] = [
+    { key: "overview", label: "Dashboard" },
+    { key: "confirm", label: "Confirm goods", badge: awaiting.length },
+    { key: "submit", label: "Yet to submit", badge: outstanding.length },
+    { key: "bucket", label: "Bucket", badge: readyForBucket },
   ];
 
   return (
     <div className="space-y-6">
-      <PartnerHeader eyebrow="Collection centre" title={`${data.stateName} centre`} subtitle="Confirm goods as they arrive, then hand each delivery-day bucket to the bus company.">
-        <StatTile label="To confirm" value={awaiting.length} tone={awaiting.length > 0 ? "alert" : "default"} />
-        <StatTile label="Yet to submit" value={outstanding.length} />
-        <StatTile label="Ready to hand over" value={readyForBucket} />
-        <StatTile label="Sellers here" value={sellers.length} />
-      </PartnerHeader>
-
-      <PillTabs tabs={tabs} value={tab} onChange={setTab} />
       <ErrorLine message={error} />
       <NoticeLine message={notice} />
+
+      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <nav aria-label="Centre sections" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+            {navItems.map((item) => {
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex shrink-0 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-semibold transition ${
+                    active ? "bg-[#111111] text-white" : "text-[#111111] hover:bg-[#F7F5F2]"
+                  }`}
+                >
+                  {item.label}
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span aria-label={`${item.badge} waiting`} className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        <div className="min-w-0">
+          {tab === "overview" && (
+            <CentreOverview
+              stateName={data.stateName}
+              sellers={sellers}
+              awaiting={awaiting}
+              outstanding={outstanding}
+              readyForBucket={readyForBucket}
+              onOpen={setTab}
+            />
+          )}
 
       {tab === "confirm" && (
         <Section title="Goods brought in by sellers" count={awaiting.length}>
@@ -223,6 +256,8 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
           handoverPath="/api/officer/handover"
         />
       )}
+        </div>
+      </div>
     </div>
   );
 }
