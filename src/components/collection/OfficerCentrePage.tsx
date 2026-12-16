@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Boxes, Clock, Home, Truck } from "lucide-react";
+import { DashCard, DashEmpty, DashNav, type DashNavItem } from "@/components/ui/dashboard-cards";
 import { useAccountStore } from "@/lib/store/account-store";
 import { confirmOfficerCollected, fetchOfficerCentre } from "@/lib/officers/client";
 import type { OfficerCentreData } from "@/lib/officers/centre-data";
@@ -13,8 +14,7 @@ import { buildSellerWhatsAppUrl } from "@/lib/utils/whatsapp";
 import { WhatsAppLink } from "@/components/ui/WhatsAppLink";
 import { AdminCentreBucketPanel } from "@/components/admin/AdminCentreBucketPanel";
 import { ErrorLine, NoticeLine, PartnerCard } from "@/components/partner/ui";
-import { CentreOverview } from "@/components/collection/CentreOverview";
-import { CentreCard, CentreEmpty, OUTSTANDING_LABEL } from "@/components/collection/centre-ui";
+import { CentreOverview, OUTSTANDING_LABEL } from "@/components/collection/CentreOverview";
 import type { Order, Seller } from "@/types/store";
 
 type Tab = "overview" | "confirm" | "submit" | "bucket";
@@ -143,7 +143,7 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
     );
   }
 
-  const navItems: { key: Tab; label: string; icon: typeof Home; badge?: number }[] = [
+  const navItems: DashNavItem<Tab>[] = [
     { key: "overview", label: "Dashboard", icon: Home },
     { key: "confirm", label: "Confirm", icon: Boxes, badge: awaiting.length },
     { key: "submit", label: "To submit", icon: Clock, badge: outstanding.length },
@@ -158,34 +158,7 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
       <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         {/* Phones: four equal tabs. Desktop: a sidebar. */}
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          <nav aria-label="Centre sections" className="grid grid-cols-4 gap-1 rounded-2xl border border-[#E7E3DB] bg-white p-1 lg:flex lg:flex-col lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0">
-            {navItems.map((item) => {
-              const active = tab === item.key;
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setTab(item.key)}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-center transition lg:flex-row lg:justify-between lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-3 lg:text-left ${
-                    active ? "bg-[#111111] text-white" : "text-[#111111] hover:bg-[#F7F5F2]"
-                  }`}
-                >
-                  <Icon className="h-4 w-4 lg:hidden" />
-                  <span className="text-[11px] leading-tight font-semibold sm:text-xs lg:text-sm">{item.label}</span>
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span
-                      aria-label={`${item.badge} waiting`}
-                      className="absolute top-1 right-1 min-w-[18px] rounded-full bg-rose-600 px-1 text-[10px] leading-[18px] font-bold text-white lg:static lg:rounded-full"
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          <DashNav ariaLabel="Centre sections" items={navItems} active={tab} onSelect={setTab} />
         </aside>
 
         <div className="min-w-0">
@@ -201,8 +174,8 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
           )}
 
           {tab === "confirm" && (
-            <CentreCard title="Goods brought in by sellers" count={awaiting.length}>
-              {awaiting.length === 0 && <CentreEmpty text="No goods waiting for confirmation." />}
+            <DashCard title="Goods brought in by sellers" count={awaiting.length}>
+              {awaiting.length === 0 && <DashEmpty text="No goods waiting for confirmation." />}
               <ul className="divide-y divide-[#F0EDE7]">
                 {awaiting.map((g) => {
                   const key = `${g.orderId}:${g.sellerId}`;
@@ -228,12 +201,12 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
                   );
                 })}
               </ul>
-            </CentreCard>
+            </DashCard>
           )}
 
           {tab === "submit" && (
-            <CentreCard title="Orders still to be brought in" count={outstanding.length}>
-              {outstanding.length === 0 && <CentreEmpty text="Every seller in your state has brought in their goods." />}
+            <DashCard title="Orders still to be brought in" count={outstanding.length}>
+              {outstanding.length === 0 && <DashEmpty text="Every seller in your state has brought in their goods." />}
               <ul className="divide-y divide-[#F0EDE7]">
                 {outstanding.map((o) => (
                   <li key={`${o.orderId}:${o.sellerId}`} className="space-y-3 py-4 first:pt-0 last:pb-0">
@@ -252,7 +225,7 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
                   </li>
                 ))}
               </ul>
-            </CentreCard>
+            </DashCard>
           )}
 
           {tab === "bucket" && (

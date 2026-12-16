@@ -3,9 +3,15 @@
 import { Boxes, ChevronRight, Clock, Truck, Users } from "lucide-react";
 import type { AwaitingGoods, OutstandingOrder } from "@/lib/collection/awaiting";
 import type { Seller } from "@/types/store";
-import { CentreCard, CentreEmpty, CentreStat, OUTSTANDING_LABEL } from "@/components/collection/centre-ui";
+import { DashCard, DashEmpty, DashStat } from "@/components/ui/dashboard-cards";
 
 export type CentreTab = "confirm" | "submit" | "bucket";
+
+export const OUTSTANDING_LABEL: Record<OutstandingOrder["status"], string> = {
+  awaiting_payment: "Waiting for payment",
+  awaiting_packing: "Not packed yet",
+  packed: "Packed, not yet brought in",
+};
 
 const LIST_LIMIT = 5;
 
@@ -41,7 +47,7 @@ export function CentreOverview({ stateName, sellers, awaiting, outstanding, read
       </header>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <CentreStat
+        <DashStat
           label="To confirm"
           value={String(awaiting.length)}
           hint="Brought in, waiting for you"
@@ -49,20 +55,20 @@ export function CentreOverview({ stateName, sellers, awaiting, outstanding, read
           onClick={() => onOpen("confirm")}
           highlight={awaiting.length > 0}
         />
-        <CentreStat label="Yet to submit" value={String(outstanding.length)} hint="Paid, not brought in" icon={Clock} onClick={() => onOpen("submit")} />
-        <CentreStat label="Ready for bus" value={String(readyForBucket)} hint="Packages to hand over" icon={Truck} onClick={() => onOpen("bucket")} />
-        <CentreStat label="Sellers" value={String(sellers.length)} hint="Sellers in this state" icon={Users} />
+        <DashStat label="Yet to submit" value={String(outstanding.length)} hint="Paid, not brought in" icon={Clock} onClick={() => onOpen("submit")} />
+        <DashStat label="Ready for bus" value={String(readyForBucket)} hint="Packages to hand over" icon={Truck} onClick={() => onOpen("bucket")} />
+        <DashStat label="Sellers" value={String(sellers.length)} hint="Sellers in this state" icon={Users} />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <CentreCard
+        <DashCard
           title="Waiting to confirm"
           count={awaiting.length}
           action={{ label: "Confirm goods", onClick: () => onOpen("confirm") }}
           className="lg:col-span-2"
         >
           {awaiting.length === 0 ? (
-            <CentreEmpty text="Nothing waiting. New arrivals show here." />
+            <DashEmpty text="Nothing waiting. New arrivals show here." />
           ) : (
             <ul className="divide-y divide-[#F0EDE7]">
               {awaiting.slice(0, LIST_LIMIT).map((g) => (
@@ -78,11 +84,11 @@ export function CentreOverview({ stateName, sellers, awaiting, outstanding, read
               ))}
             </ul>
           )}
-        </CentreCard>
+        </DashCard>
 
-        <CentreCard title="Sellers" count={sellerRows.length}>
+        <DashCard title="Sellers" count={sellerRows.length}>
           {sellerRows.length === 0 ? (
-            <CentreEmpty text="No sellers in this state yet." />
+            <DashEmpty text="No sellers in this state yet." />
           ) : (
             <ul className="divide-y divide-[#F0EDE7]">
               {sellerRows.slice(0, 8).map((s) => (
@@ -99,12 +105,12 @@ export function CentreOverview({ stateName, sellers, awaiting, outstanding, read
               ))}
             </ul>
           )}
-        </CentreCard>
+        </DashCard>
       </div>
 
-      <CentreCard title="Still to be brought in" count={outstanding.length} action={{ label: "See all", onClick: () => onOpen("submit") }}>
+      <DashCard title="Still to be brought in" count={outstanding.length} action={{ label: "See all", onClick: () => onOpen("submit") }}>
         {outstanding.length === 0 ? (
-          <CentreEmpty text="Every seller in this state has brought in their goods." />
+          <DashEmpty text="Every seller in this state has brought in their goods." />
         ) : (
           <ul className="divide-y divide-[#F0EDE7]">
             {outstanding.slice(0, LIST_LIMIT).map((o) => (
@@ -122,7 +128,7 @@ export function CentreOverview({ stateName, sellers, awaiting, outstanding, read
             ))}
           </ul>
         )}
-      </CentreCard>
+      </DashCard>
     </div>
   );
 }

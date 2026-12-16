@@ -14,6 +14,8 @@ import {
 } from "@/lib/sellers/client";
 import { SELLER_DELIVERY_LABELS, SELLER_DELIVERY_STEPS, sellerOrderStatusLabel } from "@/lib/sellers/delivery-steps";
 import { TrackingCard } from "@/components/ui/TrackingCard";
+import { DashNav, type DashNavItem } from "@/components/ui/dashboard-cards";
+import { ClipboardList, Home, Package } from "lucide-react";
 import { useAccountStore } from "@/lib/store/account-store";
 import { logOut } from "@/lib/firebase/account";
 import { SellerApplyForm } from "@/components/sellers/SellerApplyForm";
@@ -126,39 +128,17 @@ export function SellerDashboard() {
     );
   }
 
-  const navItems: { key: Tab; label: string; badge?: number }[] = [
-    { key: "overview", label: "Dashboard" },
-    { key: "products", label: "Products" },
-    { key: "orders", label: "Orders", badge: waitingCount },
+  const navItems: DashNavItem<Tab>[] = [
+    { key: "overview", label: "Dashboard", icon: Home },
+    { key: "products", label: "Products", icon: Package },
+    { key: "orders", label: "Orders", icon: ClipboardList, badge: waitingCount, badgeLabel: `${waitingCount} orders waiting` },
   ];
 
   return (
     <Shell>
-      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          <nav aria-label="Seller sections" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
-            {navItems.map((item) => {
-              const active = tab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setTab(item.key)}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex shrink-0 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-semibold transition ${
-                    active ? "bg-[#111111] text-white" : "text-[#111111] hover:bg-[#F7F5F2]"
-                  }`}
-                >
-                  {item.label}
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span aria-label={`${item.badge} orders waiting`} className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          <DashNav ariaLabel="Seller sections" items={navItems} active={tab} onSelect={setTab} />
         </aside>
 
         <div className="min-w-0">

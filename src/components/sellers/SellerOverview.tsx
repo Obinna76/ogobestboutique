@@ -8,7 +8,7 @@ import { formatNaira } from "@/lib/utils/currency";
 import { sellerOrderStatusLabel } from "@/lib/sellers/delivery-steps";
 import type { Product, Seller } from "@/types/store";
 import type { SellerOrderView } from "@/lib/sellers/seller-orders";
-import { Panel, StatCard } from "@/components/ui/DashboardKit";
+import { DashCard, DashEmpty, DashStat } from "@/components/ui/dashboard-cards";
 
 const LOW_STOCK = 2;
 const DAYS = 7;
@@ -87,46 +87,49 @@ export function SellerOverview({ seller, orders, ordersLoaded, waitingCount, onO
   const recent = orders.slice(0, 5);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm text-[#6E6A63]">Welcome back</p>
-        <h2 className="font-sans text-2xl font-extrabold tracking-tight text-[#111111]">{seller.businessName}</h2>
-      </div>
+    <div className="space-y-5">
+      <header className="rounded-3xl bg-[#111111] p-5 text-white sm:p-6">
+        <p className="text-[11px] font-semibold tracking-wider text-white/60 uppercase">Welcome back</p>
+        <h2 className="mt-1 font-sans text-2xl font-extrabold tracking-tight sm:text-3xl">{seller.businessName}</h2>
+        <p className="mt-2 text-sm text-white/70">
+          {waitingCount} to hand over · {paid.length} paid {paid.length === 1 ? "order" : "orders"}
+        </p>
+      </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total sales" value={formatNaira(salesKobo)} hint="Paid orders, your items" icon={TrendingUp} />
-        <StatCard label="Earnings" value={formatNaira(earningsKobo)} hint={`After ${seller.commissionPercent}% commission`} icon={Store} />
-        <StatCard
-          label="Waiting for hand-over"
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <DashStat label="Total sales" value={formatNaira(salesKobo)} hint="Paid orders, your items" icon={TrendingUp} />
+        <DashStat label="Earnings" value={formatNaira(earningsKobo)} hint={`After ${seller.commissionPercent}% commission`} icon={Store} />
+        <DashStat
+          label="To hand over"
           value={String(waitingCount)}
           hint="Items to pack and deliver"
           icon={Clock}
           onClick={onOpenOrders}
           highlight={waitingCount > 0}
         />
-        <StatCard label="Paid orders" value={String(paid.length)} hint="Orders with your items" icon={ArrowRight} onClick={onOpenOrders} />
+        <DashStat label="Paid orders" value={String(paid.length)} hint="Orders with your items" icon={ArrowRight} onClick={onOpenOrders} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Panel title="Sales this week" className="lg:col-span-2">
+      <div className="grid gap-5 lg:grid-cols-3">
+        <DashCard title="Sales this week" className="lg:col-span-2">
           <WeeklyChart days={weekly} />
-        </Panel>
-        <Panel title="Shop status">
-          <dl className="space-y-3 text-sm">
+        </DashCard>
+        <DashCard title="Shop status">
+          <dl className="divide-y divide-[#F0EDE7] text-sm">
             <Row label="Status" value={seller.status === "approved" ? "Approved" : seller.status} />
             <Row label="Commission" value={`${seller.commissionPercent}%`} />
             <Row label="State" value={seller.state || "Not set"} />
           </dl>
-          <p className="mt-4 text-[11px] text-[#6E6A63]">Payouts are paid by OgoBest after each sale is complete.</p>
-        </Panel>
+          <p className="mt-4 text-[11px] leading-relaxed text-[#6E6A63]">Payouts are paid by OgoBest after each sale is complete.</p>
+        </DashCard>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Panel title="Best-selling products" className="lg:col-span-2" action={{ label: "Products", onClick: onOpenProducts }}>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <DashCard title="Best-selling products" className="lg:col-span-2" action={{ label: "Products", onClick: onOpenProducts }}>
           {topProducts.length === 0 ? (
-            <p className="text-sm text-[#6E6A63]">No paid sales yet.</p>
+            <DashEmpty text="No paid sales yet." />
           ) : (
-            <ul className="divide-y divide-[#ECE8E1]">
+            <ul className="divide-y divide-[#F0EDE7]">
               {topProducts.map((p) => (
                 <li key={p.name} className="flex items-center gap-3 py-3">
                   <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-[#EFEDE8]">
@@ -134,25 +137,26 @@ export function SellerOverview({ seller, orders, ordersLoaded, waitingCount, onO
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-[#111111]">{p.name}</p>
-                    <p className="text-[11px] text-[#6E6A63]">{formatNaira(p.kobo)}</p>
+                    <p className="text-xs text-[#6E6A63]">{formatNaira(p.kobo)}</p>
                   </div>
-                  <p className="text-xs font-semibold text-[#111111]">{p.quantity} sold</p>
+                  <p className="shrink-0 rounded-full bg-[#F4F1EC] px-2.5 py-1 text-[11px] font-semibold text-[#111111]">{p.quantity} sold</p>
                 </li>
               ))}
             </ul>
           )}
-        </Panel>
-        <Panel title="Stock alerts" action={{ label: "Products", onClick: onOpenProducts }}>
+        </DashCard>
+
+        <DashCard title="Stock alerts" action={{ label: "Products", onClick: onOpenProducts }}>
           {!products ? (
             <p className="text-sm text-[#6E6A63]">Loading…</p>
           ) : lowStock.length === 0 ? (
-            <p className="text-sm text-[#6E6A63]">Every variant has at least {LOW_STOCK + 1} in stock.</p>
+            <DashEmpty text={`Every variant has at least ${LOW_STOCK + 1} in stock.`} />
           ) : (
-            <ul className="space-y-2.5 text-sm">
+            <ul className="divide-y divide-[#F0EDE7]">
               {lowStock.slice(0, 6).map((v) => (
-                <li key={v.sku} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate">
-                    {v.product} <span className="text-[#6E6A63]">{v.label}</span>
+                <li key={v.sku} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0 truncate text-sm text-[#111111]">
+                    {v.product} <span className="text-xs text-[#6E6A63]">{v.label}</span>
                   </span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${v.stock === 0 ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"}`}>
                     {v.stock === 0 ? "Out" : `${v.stock} left`}
@@ -161,53 +165,49 @@ export function SellerOverview({ seller, orders, ordersLoaded, waitingCount, onO
               ))}
             </ul>
           )}
-        </Panel>
+        </DashCard>
       </div>
 
-      <Panel title="Recent orders" action={{ label: "All orders", onClick: onOpenOrders }}>
+      <DashCard title="Recent orders" action={{ label: "All orders", onClick: onOpenOrders }}>
         {!ordersLoaded ? (
           <p className="text-sm text-[#6E6A63]">Loading orders…</p>
         ) : recent.length === 0 ? (
-          <p className="text-sm text-[#6E6A63]">No orders with your products yet.</p>
+          <DashEmpty text="No orders with your products yet." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">
-                <tr>
-                  <th className="py-2 font-semibold">Order</th>
-                  <th className="py-2 font-semibold">Item</th>
-                  <th className="py-2 font-semibold">Your share</th>
-                  <th className="py-2 font-semibold">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#ECE8E1]">
-                {recent.map((order) => (
-                  <tr key={order.id} className="cursor-pointer hover:bg-[#F7F5F2]" onClick={onOpenOrders}>
-                    <td className="py-3 font-mono text-xs">{order.orderCode}</td>
-                    <td className="py-3">
+          <ul className="divide-y divide-[#F0EDE7]">
+            {recent.map((order) => (
+              <li key={order.id}>
+                <button
+                  type="button"
+                  onClick={onOpenOrders}
+                  className="flex w-full flex-col gap-1.5 py-3 text-left hover:bg-[#FAF8F5] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs text-[#6E6A63]">{order.orderCode}</p>
+                    <p className="truncate text-sm font-semibold text-[#111111]">
                       {order.items[0]?.name ?? "—"}
-                      {order.items.length > 1 && <span className="text-[#6E6A63]"> +{order.items.length - 1} more</span>}
-                    </td>
-                    <td className="py-3">{formatNaira(order.itemsSubtotalKobo)}</td>
-                    <td className="py-3">
-                      <span className="rounded-full bg-[#F7F5F2] px-2.5 py-1 text-[11px] font-semibold text-[#111111]">
-                        {sellerOrderStatusLabel(order)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      {order.items.length > 1 && <span className="font-normal text-[#6E6A63]"> +{order.items.length - 1} more</span>}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <span className="text-sm font-semibold text-[#111111]">{formatNaira(order.itemsSubtotalKobo)}</span>
+                    <span className="rounded-full bg-[#F4F1EC] px-2.5 py-1 text-[11px] font-semibold text-[#111111]">
+                      {sellerOrderStatusLabel(order)}
+                    </span>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-      </Panel>
+      </DashCard>
     </div>
   );
 }
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
       <dt className="text-[#6E6A63]">{label}</dt>
       <dd className="font-semibold text-[#111111]">{value}</dd>
     </div>
@@ -223,10 +223,10 @@ function WeeklyChart({ days }: { days: { label: string; kobo: number }[] }) {
   const line = points.join(" ");
   return (
     <div>
-      <svg viewBox={`0 0 ${width} ${height}`} className="h-40 w-full" role="img" aria-label="Sales for the last 7 days">
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-36 w-full sm:h-40" role="img" aria-label="Sales for the last 7 days">
         <defs>
           <linearGradient id="seller-sales-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#111111" stopOpacity="0.18" />
+            <stop offset="0%" stopColor="#111111" stopOpacity="0.14" />
             <stop offset="100%" stopColor="#111111" stopOpacity="0" />
           </linearGradient>
         </defs>

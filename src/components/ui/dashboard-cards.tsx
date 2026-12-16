@@ -1,14 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
-import type { OutstandingOrder } from "@/lib/collection/awaiting";
 
-export const OUTSTANDING_LABEL: Record<OutstandingOrder["status"], string> = {
-  awaiting_payment: "Waiting for payment",
-  awaiting_packing: "Not packed yet",
-  packed: "Packed, not yet brought in",
-};
-
-/** A white card with a title, an optional count and an optional action. Used across the centre. */
-export function CentreCard({
+/** A white card with a title, an optional count and an optional action. Shared by the seller and collection dashboards. */
+export function DashCard({
   title,
   count,
   action,
@@ -42,7 +35,7 @@ export function CentreCard({
 }
 
 /** A summary number. With onClick it is a button that opens the matching tab. */
-export function CentreStat({
+export function DashStat({
   label,
   value,
   hint,
@@ -65,7 +58,7 @@ export function CentreStat({
           <Icon className="h-4 w-4" />
         </span>
       </div>
-      <p className="mt-3 font-sans text-3xl font-extrabold tracking-tight text-[#111111]">{value}</p>
+      <p className="mt-3 font-sans text-2xl font-extrabold tracking-tight text-[#111111] sm:text-3xl">{value}</p>
       <p className="mt-1 text-[11px] leading-snug text-[#6E6A63]">{hint}</p>
     </>
   );
@@ -79,6 +72,58 @@ export function CentreStat({
   );
 }
 
-export function CentreEmpty({ text }: { text: string }) {
+export function DashEmpty({ text }: { text: string }) {
   return <p className="rounded-xl bg-[#FAF8F5] px-4 py-6 text-center text-sm text-[#6E6A63]">{text}</p>;
+}
+
+export interface DashNavItem<K extends string> {
+  key: K;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+  badge?: number;
+  badgeLabel?: string;
+}
+
+/** Section tabs: four equal tabs on phones, a sidebar on desktop. */
+export function DashNav<K extends string>({
+  ariaLabel,
+  items,
+  active,
+  onSelect,
+}: {
+  ariaLabel: string;
+  items: DashNavItem<K>[];
+  active: K;
+  onSelect: (key: K) => void;
+}) {
+  return (
+    <nav aria-label={ariaLabel} className="grid grid-cols-4 gap-1 rounded-2xl border border-[#E7E3DB] bg-white p-1 lg:flex lg:flex-col lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0">
+      {items.map((item) => {
+        const selected = active === item.key;
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => onSelect(item.key)}
+            aria-current={selected ? "page" : undefined}
+            className={`relative flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2.5 text-center transition lg:flex-row lg:justify-between lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-3 lg:text-left ${
+              selected ? "bg-[#111111] text-white" : "text-[#111111] hover:bg-[#F7F5F2]"
+            }`}
+          >
+            <Icon className="h-4 w-4 lg:hidden" />
+            <span className="text-[11px] leading-tight font-semibold sm:text-xs lg:text-sm">{item.label}</span>
+            {item.badge !== undefined && item.badge > 0 && (
+              <span
+                aria-label={item.badgeLabel ?? `${item.badge} waiting`}
+                className="absolute top-1 right-1 min-w-[18px] rounded-full bg-rose-600 px-1 text-[10px] leading-[18px] font-bold text-white lg:static"
+              >
+                {item.badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  );
 }
