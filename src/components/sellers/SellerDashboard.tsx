@@ -15,6 +15,9 @@ import {
 import { SELLER_DELIVERY_LABELS, SELLER_DELIVERY_STEPS, sellerOrderStatusLabel } from "@/lib/sellers/delivery-steps";
 import { TrackingCard } from "@/components/ui/TrackingCard";
 import { useAccountStore } from "@/lib/store/account-store";
+import { logOut } from "@/lib/firebase/account";
+import { SellerApplyForm } from "@/components/sellers/SellerApplyForm";
+import { PartnerSignUpCard } from "@/components/partner/PartnerSignUpCard";
 import type { Product, Seller } from "@/types/store";
 import type { SellerOrderView } from "@/lib/sellers/seller-orders";
 
@@ -23,6 +26,7 @@ type Tab = "products" | "orders";
 export function SellerDashboard() {
   const status = useAccountStore((s) => s.status);
   const openAuth = useAccountStore((s) => s.openAuth);
+  const isPartner = useAccountStore((s) => s.isPartner);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>("products");
@@ -63,7 +67,7 @@ export function SellerDashboard() {
   if (status === "signed_out") {
     return (
       <Shell>
-        <p className="text-sm text-[#4D4942]">Log in to open your seller dashboard.</p>
+        <p className="text-sm text-[#4D4942]">Log in to open your seller dashboard, or register a business below.</p>
         <button
           type="button"
           onClick={() => openAuth("login")}
@@ -71,24 +75,52 @@ export function SellerDashboard() {
         >
           Log in
         </button>
+        <div className="mt-8">
+          <PartnerSignUpCard />
+        </div>
       </Shell>
     );
   }
 
-  if (!seller || seller.status !== "approved") {
+  if (seller && seller.status !== "approved") {
     return (
       <Shell>
-        <p className="text-sm text-[#4D4942]">
-          {seller
-            ? "Your seller account is not approved yet, so the dashboard is not open."
-            : "You have not applied to sell yet."}
-        </p>
+        <p className="text-sm text-[#4D4942]">Your seller account is not approved yet, so the dashboard is not open.</p>
         <Link
           href="/sell"
           className="mt-4 inline-flex h-11 items-center rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
         >
-          {seller ? "View your application" : "Apply to sell"}
+          View your application
         </Link>
+      </Shell>
+    );
+  }
+
+  if (!seller) {
+    if (!isPartner) {
+      return (
+        <Shell>
+          <p className="text-sm text-[#4D4942]">
+            You are signed in with a customer account. Selling needs a registered business with a different email.
+          </p>
+          <button
+            type="button"
+            onClick={() => void logOut()}
+            className="mt-4 h-11 rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
+          >
+            Sign out to register a business
+          </button>
+        </Shell>
+      );
+    }
+    return (
+      <Shell>
+        <div className="space-y-5">
+          <p className="text-sm text-[#4D4942]">
+            Fill in your business details and bank account. Admin approves each seller before you can post products.
+          </p>
+          <SellerApplyForm onSubmitted={setSeller} />
+        </div>
       </Shell>
     );
   }

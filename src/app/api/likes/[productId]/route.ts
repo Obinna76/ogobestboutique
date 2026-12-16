@@ -12,7 +12,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ productId: string }> },
 ) {
-  const check = await verifyUserRequest(request);
+  const check = await verifyUserRequest(request, "customer");
   if (!check.ok) {
     return NextResponse.json({ error: check.error }, { status: check.status });
   }

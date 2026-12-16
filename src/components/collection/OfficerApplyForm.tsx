@@ -82,7 +82,7 @@ export function OfficerApplyForm({ onSubmitted }: { onSubmitted: (officer: Colle
               I confirm these details are correct and I will handle goods for this state responsibly.
             </label>
             <p className="text-center text-[11px] text-[#6E6A63]">
-              Riders and sellers have their own pages. <Link href="/partner" className="font-semibold underline">See all partner pages</Link>
+              Riders and sellers have their own pages. <Link href="/business" className="font-semibold underline">See all partner pages</Link>
             </p>
           </div>
         )}

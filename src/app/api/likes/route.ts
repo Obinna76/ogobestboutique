@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /** Signed-in customer: the products they have liked. */
 export async function GET(request: Request) {
-  const check = await verifyUserRequest(request);
+  const check = await verifyUserRequest(request, "customer");
   if (!check.ok) {
     return NextResponse.json({ error: check.error }, { status: check.status });
   }

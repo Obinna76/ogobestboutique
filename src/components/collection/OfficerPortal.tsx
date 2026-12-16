@@ -13,7 +13,7 @@ import type { CollectionOfficer } from "@/types/store";
 
 type Gate = "checking" | "signed_out" | "officer" | "applicant";
 
-/** /partner/collection: apply to run a state's centre, see the status, or go to your centre. */
+/** /business/collection: apply to run a state's centre, see the status, or go to your centre. */
 export function OfficerPortal() {
   const router = useRouter();
   const openAuth = useAccountStore((s) => s.openAuth);
@@ -31,7 +31,7 @@ export function OfficerPortal() {
       const record = await fetchMyOfficer().catch(() => null);
       setOfficer(record);
       if (result.claims.collectionOfficer === true && record?.status === "approved") {
-        router.replace(`/partner/collection/${record.state}`);
+        router.replace(`/business/collection/${record.state}`);
         setGate("officer");
         return;
       }

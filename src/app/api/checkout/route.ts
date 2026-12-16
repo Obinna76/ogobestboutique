@@ -46,7 +46,7 @@ export async function POST(request: Request) {
 
   // Guests can still check out. A signed-in buyer's order is linked to their account.
   const hasToken = Boolean(request.headers.get("authorization"));
-  const user = hasToken ? await verifyUserRequest(request) : null;
+  const user = hasToken ? await verifyUserRequest(request, "customer") : null;
 
   try {
     const order = await createOrder({ ...parsed.data, userId: user?.ok ? user.uid : undefined });

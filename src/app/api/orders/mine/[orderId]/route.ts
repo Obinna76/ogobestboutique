@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /** One order that belongs to the signed-in user. */
 export async function GET(request: Request, { params }: { params: Promise<{ orderId: string }> }) {
-  const user = await verifyUserRequest(request);
+  const user = await verifyUserRequest(request, "customer");
   if (!user.ok) {
     return NextResponse.json({ error: user.error }, { status: user.status });
   }

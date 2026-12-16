@@ -20,12 +20,12 @@ const NAV_LINKS = [
 const PAGE_TITLES: [prefix: string, title: string][] = [
   ["/orders/", "Order"],
   ["/seller/orders/", "Seller Order"],
-  ["/partner/rider/bucket/", "Rider Bucket"],
-  ["/partner/rider/delivery/", "Delivery"],
-  ["/partner/rider", "Rider Dashboard"],
-  ["/partner/seller", "Seller Dashboard"],
-  ["/partner/collection", "Collection Officer"],
-  ["/partner", "Partner"],
+  ["/business/rider/bucket/", "Rider Bucket"],
+  ["/business/rider/delivery/", "Delivery"],
+  ["/business/rider", "Rider Dashboard"],
+  ["/business/seller", "Seller Dashboard"],
+  ["/business/collection", "Collection Officer"],
+  ["/business", "Business"],
   ["/shop", "Shop"],
   ["/track", "Track Order"],
   ["/visit-us", "Visit Us"],
@@ -60,6 +60,7 @@ export function Navbar() {
   const openDrawer = useCartStore((state) => state.openDrawer);
   const accountStatus = useAccountStore((state) => state.status);
   const isAdmin = useAccountStore((state) => state.isAdmin);
+  const isPartner = useAccountStore((state) => state.isPartner);
   const likeCount = useAccountStore((state) => state.likedIds.length);
   const openAuth = useAccountStore((state) => state.openAuth);
   const isSignedIn = accountStatus === "signed_in";
@@ -189,7 +190,7 @@ export function Navbar() {
 
           {!isAdmin && isApprovedSeller && (
             <Link
-              href="/partner/seller"
+              href="/business/seller"
               className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
               aria-label="Seller dashboard"
               title="Seller dashboard"
@@ -208,6 +209,7 @@ export function Navbar() {
             <User className="h-[18px] w-[18px] stroke-[1.75]" />
           </button>
 
+          {!isPartner && (
           <button
             type="button"
             onClick={() => (isSignedIn ? router.push("/likes") : openAuth("login"))}
@@ -221,7 +223,9 @@ export function Navbar() {
               </span>
             )}
           </button>
+          )}
 
+          {!isPartner && (
           <button
             type="button"
             onClick={openDrawer}
@@ -235,6 +239,7 @@ export function Navbar() {
               </span>
             )}
           </button>
+          )}
         </div>
       </div>
 

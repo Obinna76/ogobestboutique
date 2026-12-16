@@ -32,7 +32,7 @@ export async function PATCH(request: Request) {
 
 /** Apply to run a state's collection centre. The admin approves it. */
 export async function POST(request: Request) {
-  const check = await verifyUserRequest(request);
+  const check = await verifyUserRequest(request, "partner");
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
 
   if (await getOfficerById(check.uid)) {

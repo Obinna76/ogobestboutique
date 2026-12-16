@@ -559,7 +559,7 @@ function DeliveryPage({
 
 function BackLink() {
   return (
-    <Link href="/partner/rider" className="text-xs font-semibold text-[#111111] hover:underline">
+    <Link href="/business/rider" className="text-xs font-semibold text-[#111111] hover:underline">
       ← Back to your deliveries
     </Link>
   );

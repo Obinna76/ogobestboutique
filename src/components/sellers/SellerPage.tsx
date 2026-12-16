@@ -54,14 +54,14 @@ export function SellerPage() {
         {status === "signed_out" && (
           <div className="mt-4 space-y-4">
             <p className="text-sm text-[#4D4942]">
-              Log in or create an account first. Then tell us about your business to start selling.
+              Log in or register a business first. Then tell us about your business to start selling.
             </p>
             <button
               type="button"
               onClick={() => openAuth("login")}
               className="h-11 rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
             >
-              Log in to apply
+              Log in to register a business
             </button>
           </div>
         )}
@@ -111,7 +111,7 @@ function SellerStatusMessage({ seller }: { seller: Seller }) {
     return (
       <div className="mt-5 space-y-2 text-sm text-[#4D4942]">
         <p className="font-semibold text-emerald-700">You&apos;re approved to sell</p>
-        <Link href="/partner/seller" className="inline-flex h-11 items-center rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]">
+        <Link href="/business/seller" className="inline-flex h-11 items-center rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]">
           Open seller dashboard
         </Link>
       </div>

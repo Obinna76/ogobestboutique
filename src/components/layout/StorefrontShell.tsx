@@ -12,7 +12,7 @@ import { useAccountStore } from "@/lib/store/account-store";
 export function StorefrontShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdminRoute = pathname.startsWith("/admin");
-  const isPartnerRoute = pathname.startsWith("/partner");
+  const isPartnerRoute = pathname.startsWith("/business");
 
   useEffect(() => useAccountStore.getState().init(), []);
 

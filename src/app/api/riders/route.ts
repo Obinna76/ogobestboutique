@@ -32,7 +32,7 @@ export async function PATCH(request: Request) {
 
 /** Submit a rider application. It waits for the admin to approve it. */
 export async function POST(request: Request) {
-  const check = await verifyUserRequest(request);
+  const check = await verifyUserRequest(request, "partner");
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
 
   if (await getRiderById(check.uid)) {

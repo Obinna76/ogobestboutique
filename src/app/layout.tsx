@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { STORE_INFO } from "@/lib/constants/store";
 import { StorefrontShell } from "@/components/layout/StorefrontShell";
+import { PartnerRedirect } from "@/components/partner/PartnerRedirect";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -90,6 +91,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        <PartnerRedirect />
         <StorefrontShell>{children}</StorefrontShell>
       </body>
     </html>

@@ -185,7 +185,7 @@ export function PartnerProfilePage({ role }: { role: PartnerRole }) {
       <PartnerCard className="mx-auto max-w-md space-y-3 text-center">
         <p className="font-sans text-base font-bold">No {ROLE_TITLE[role].replace(" profile", "").toLowerCase()} record yet</p>
         <p className="text-sm text-[#4D4942]">{error ?? "Apply first, then your profile will appear here."}</p>
-        <Link href={`/partner/${role === "collection" ? "collection" : role}`} className="inline-flex h-10 items-center rounded-full bg-[#111111] px-5 text-xs font-semibold text-white">
+        <Link href={`/business/${role === "collection" ? "collection" : role}`} className="inline-flex h-10 items-center rounded-full bg-[#111111] px-5 text-xs font-semibold text-white">
           Go to application
         </Link>
       </PartnerCard>

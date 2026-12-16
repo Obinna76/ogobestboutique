@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Payments are not configured yet." }, { status: 503 });
   }
 
-  const check = await verifyUserRequest(request);
+  const check = await verifyUserRequest(request, "partner");
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
 
   const existing = await getSellerById(check.uid);

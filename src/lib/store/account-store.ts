@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { ACCOUNT_TYPE_CLAIM, ACCOUNT_TYPE_PARTNER } from "@/lib/partner/account-type";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import { collection, onSnapshot, type Unsubscribe } from "firebase/firestore";
 import { getClientAuth, getClientDb, isFirebaseClientConfigured } from "@/lib/firebase/client";
@@ -19,6 +20,8 @@ interface AccountState {
   user: User | null;
   profile: UserProfile | null;
   isAdmin: boolean;
+  /** Partner accounts (rider, seller, collection officer) cannot shop. */
+  isPartner: boolean;
   likedIds: string[];
   /** Like totals returned by the server after a like, keyed by product id. */
   countOverrides: Record<string, number>;
@@ -127,6 +130,7 @@ export const useAccountStore = create<AccountState>()((set, get) => {
       user,
       profile,
       isAdmin: token.claims.admin === true,
+      isPartner: token.claims[ACCOUNT_TYPE_CLAIM] === ACCOUNT_TYPE_PARTNER,
     });
 
     const pending = get().pendingLikeId;
@@ -135,7 +139,8 @@ export const useAccountStore = create<AccountState>()((set, get) => {
       await setLike(pending, true);
     }
 
-    if (profile?.phone && profile?.state) {
+    // Partners give their phone and state on their application, so no profile popup for them.
+    if (token.claims[ACCOUNT_TYPE_CLAIM] === ACCOUNT_TYPE_PARTNER || (profile?.phone && profile?.state)) {
       set({ authOpen: false, welcomeOpen: welcome });
     } else {
       // Google accounts and older accounts need a phone number and state before continuing.
@@ -148,6 +153,7 @@ export const useAccountStore = create<AccountState>()((set, get) => {
     user: null,
     profile: null,
     isAdmin: false,
+    isPartner: false,
     likedIds: [],
     countOverrides: {},
     authOpen: false,

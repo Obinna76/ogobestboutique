@@ -13,7 +13,7 @@ export async function authorizeApprovedSeller(request: Request): Promise<SellerC
   if (!user.ok) return { ok: false, status: user.status, error: user.error };
 
   const seller = await getSellerById(user.uid);
-  if (!seller) return { ok: false, status: 403, error: "Apply to sell first." };
+  if (!seller) return { ok: false, status: 403, error: "Register a business first." };
   if (seller.status !== "approved") {
     return { ok: false, status: 403, error: "Your seller account is not approved yet." };
   }

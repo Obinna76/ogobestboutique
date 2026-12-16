@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /** Orders placed by the signed-in user. No order code or phone number needed. */
 export async function GET(request: Request) {
-  const user = await verifyUserRequest(request);
+  const user = await verifyUserRequest(request, "customer");
   if (!user.ok) {
     return NextResponse.json({ error: user.error }, { status: user.status });
   }

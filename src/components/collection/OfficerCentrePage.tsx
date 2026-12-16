@@ -130,7 +130,7 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
       <PartnerCard className="mx-auto max-w-md space-y-3 text-center">
         <p className="font-sans text-base font-bold">This is not your centre</p>
         <p className="text-sm text-[#4D4942]">You are the collection officer for {stateName(data.state)}.</p>
-        <Link href={`/partner/collection/${data.state}`} className="inline-flex h-10 items-center rounded-full bg-[#111111] px-5 text-xs font-semibold text-white">
+        <Link href={`/business/collection/${data.state}`} className="inline-flex h-10 items-center rounded-full bg-[#111111] px-5 text-xs font-semibold text-white">
           Open my centre
         </Link>
       </PartnerCard>
@@ -141,7 +141,7 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
     return (
       <div className="space-y-4">
         <ErrorLine message={error} />
-        <Link href="/partner/collection" className="text-xs font-semibold underline">Back to collection officer page</Link>
+        <Link href="/business/collection" className="text-xs font-semibold underline">Back to collection officer page</Link>
       </div>
     );
   }
