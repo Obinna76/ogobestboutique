@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SelfieRequiredError } from "@/lib/business/selfie-server";
 import { z } from "zod";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { setOfficerStatus } from "@/lib/officers/officers";
@@ -34,6 +35,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ of
     if (!officer) return NextResponse.json({ error: "Officer not found." }, { status: 404 });
     return NextResponse.json({ officer });
   } catch (error) {
+    if (error instanceof SelfieRequiredError) return NextResponse.json({ error: error.message }, { status: 409 });
     console.error("[officer-status]", error);
     return NextResponse.json({ error: "Could not update this officer." }, { status: 500 });
   }

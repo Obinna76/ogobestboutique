@@ -3,6 +3,7 @@ import { verifyUserRequest } from "@/lib/firebase/require-user";
 import { resolveBankAccount } from "@/lib/paystack/client";
 import { createSellerApplication, getSellerById, updateSellerProfile } from "@/lib/sellers/sellers";
 import { sellerApplicationSchema, sellerProfileSchema } from "@/lib/sellers/schema";
+import { acceptSelfie } from "@/lib/business/selfie-server";
 import { getIntegrationReadiness } from "@/lib/utils/env";
 
 export const dynamic = "force-dynamic";
@@ -72,11 +73,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const accepted = await acceptSelfie(check.uid, application.selfie);
+  if (!accepted.ok) return NextResponse.json({ error: accepted.error }, { status: 400 });
   const seller = await createSellerApplication({
     sellerId: check.uid,
     email: check.email,
     application,
     resolvedAccountName: accountName,
+    selfie: accepted.selfie,
   });
   return NextResponse.json({ seller }, { status: 201 });
 }

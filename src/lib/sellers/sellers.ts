@@ -1,8 +1,10 @@
 import "server-only";
+import { assertSelfieForApproval } from "@/lib/business/selfie-server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { SELLER_AGREEMENT_VERSION } from "@/lib/sellers/agreement";
 import type { SellerApplicationInput, SellerProfileInput } from "@/lib/sellers/schema";
 import type { Seller, SellerStatus } from "@/types/store";
+import type { SelfieRecord } from "@/lib/business/selfie-schema";
 
 export const SELLERS_COLLECTION = "sellers";
 
@@ -26,6 +28,7 @@ export async function createSellerApplication(input: {
   email: string;
   application: SellerApplicationInput;
   resolvedAccountName: string;
+  selfie: SelfieRecord;
 }): Promise<Seller> {
   const now = new Date().toISOString();
   const seller: Seller = {
@@ -49,6 +52,7 @@ export async function createSellerApplication(input: {
       alt: input.application.shopFrontImage.alt,
     },
     status: "pending",
+    selfie: input.selfie,
     commissionPercent: SELLER_COMMISSION_PERCENT,
     agreement: { version: SELLER_AGREEMENT_VERSION, acceptedAt: now },
     createdAt: now,
@@ -84,6 +88,7 @@ export async function setSellerStatus(sellerId: string, status: SellerStatus): P
   const ref = requireDb().collection(SELLERS_COLLECTION).doc(sellerId);
   const snapshot = await ref.get();
   if (!snapshot.exists) return null;
+  if (status === "approved") assertSelfieForApproval(snapshot.data() ?? {});
   await ref.update({ status, updatedAt: new Date().toISOString() });
   return { ...(snapshot.data() as Omit<Seller, "id">), id: sellerId, status };
 }

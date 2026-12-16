@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isNigerianStateId } from "@/lib/constants/nigeria-states";
 import { normalizeNigerianWhatsApp } from "@/lib/utils/whatsapp";
+import { selfieSubmitSchema } from "@/lib/business/selfie-schema";
 
 /** Collection officer application. Shared by the browser form and the API route. */
 export const officerApplicationSchema = z.object({
@@ -14,6 +15,7 @@ export const officerApplicationSchema = z.object({
     .trim()
     .refine((value) => normalizeNigerianWhatsApp(value) !== null, "Enter a valid Nigerian phone number, e.g. 08012345678."),
   state: z.string().refine(isNigerianStateId, "Choose the state whose collection centre you will run."),
+  selfie: selfieSubmitSchema,
   confirmed: z.literal(true, { message: "Please confirm your details are correct." }),
 });
 

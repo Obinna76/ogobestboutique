@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isNigerianStateId } from "@/lib/constants/nigeria-states";
 import { normalizeNigerianWhatsApp } from "@/lib/utils/whatsapp";
+import { selfieSubmitSchema } from "@/lib/business/selfie-schema";
 
 /** Shape of the seller application form. Shared by the browser form and the API route. */
 export const sellerApplicationSchema = z.object({
@@ -27,6 +28,7 @@ export const sellerApplicationSchema = z.object({
     url: z.string().url(),
     alt: z.string().min(1),
   }),
+  selfie: selfieSubmitSchema,
   agreementAccepted: z.literal(true, {
     message: "Please read and tick that you agree to the Seller Agreement.",
   }),

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyUserRequest } from "@/lib/firebase/require-user";
 import { createOfficerApplication, getOfficerById, updateOfficerProfile } from "@/lib/officers/officers";
 import { officerApplicationSchema, officerProfileSchema } from "@/lib/officers/schema";
+import { acceptSelfie } from "@/lib/business/selfie-server";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the form and try again." }, { status: 400 });
   }
   try {
-    const officer = await createOfficerApplication({ uid: check.uid, email: check.email, application: parsed.data });
+    const accepted = await acceptSelfie(check.uid, parsed.data.selfie);
+    if (!accepted.ok) return NextResponse.json({ error: accepted.error }, { status: 400 });
+    const officer = await createOfficerApplication({ uid: check.uid, email: check.email, application: parsed.data, selfie: accepted.selfie });
     return NextResponse.json({ officer }, { status: 201 });
   } catch (error) {
     console.error("[officer-apply]", error);

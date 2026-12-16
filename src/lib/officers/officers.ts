@@ -1,7 +1,9 @@
 import "server-only";
+import { assertSelfieForApproval } from "@/lib/business/selfie-server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import type { CollectionOfficer, RiderStatus } from "@/types/store";
 import type { OfficerApplicationInput, OfficerProfileInput } from "@/lib/officers/schema";
+import type { SelfieRecord } from "@/lib/business/selfie-schema";
 
 export const OFFICERS_COLLECTION = "collectionOfficers";
 export const OFFICER_CLAIM = "collectionOfficer";
@@ -22,6 +24,7 @@ export async function createOfficerApplication(input: {
   uid: string;
   email: string;
   application: OfficerApplicationInput;
+  selfie: SelfieRecord;
 }): Promise<CollectionOfficer> {
   const now = new Date().toISOString();
   const officer: CollectionOfficer = {
@@ -32,6 +35,7 @@ export async function createOfficerApplication(input: {
     whatsappNumber: input.application.whatsappNumber,
     state: input.application.state,
     status: "pending",
+    selfie: input.selfie,
     createdAt: now,
     updatedAt: now,
   };
@@ -66,6 +70,7 @@ export async function setOfficerStatus(uid: string, status: Exclude<RiderStatus,
   const snap = await ref.get();
   if (!snap.exists) return null;
 
+  if (status === "approved") assertSelfieForApproval(snap.data() ?? {});
   const user = await auth.getUser(uid);
   const claims = { ...user.customClaims };
   if (status === "approved") claims[OFFICER_CLAIM] = true;

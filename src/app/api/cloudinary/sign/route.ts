@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { verifyUserRequest } from "@/lib/firebase/require-user";
 import { authorizeApprovedSeller } from "@/lib/sellers/seller-auth";
+import { SELFIE_FOLDER } from "@/lib/business/selfie-server";
 import { getIntegrationReadiness } from "@/lib/utils/env";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,33 @@ export async function POST(request: Request) {
   }
 
   const requested = new URL(request.url).searchParams.get("purpose");
+
+  // Live selfie frames. Private (authenticated) and never in a public folder.
+  if (requested === "selfie") {
+    const check = await verifyUserRequest(request);
+    if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
+    const name = new URL(request.url).searchParams.get("name") ?? "";
+    if (!/^[0-9a-f-]{36}-[0-2]$/.test(name)) {
+      return NextResponse.json({ error: "Invalid selfie frame." }, { status: 400 });
+    }
+    const publicId = `${SELFIE_FOLDER}/${name}`;
+    const timestamp = Math.floor(Date.now() / 1000);
+    const selfieParams = { public_id: publicId, timestamp, type: "authenticated" };
+    const toSignSelfie = Object.keys(selfieParams)
+      .sort()
+      .map((key) => `${key}=${selfieParams[key as keyof typeof selfieParams]}`)
+      .join("&");
+    const selfieSignature = createHash("sha1").update(toSignSelfie + (process.env.CLOUDINARY_API_SECRET ?? "")).digest("hex");
+    return NextResponse.json({
+      cloudName: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
+      apiKey: process.env.CLOUDINARY_API_KEY,
+      timestamp,
+      publicId,
+      type: "authenticated",
+      signature: selfieSignature,
+    });
+  }
+
   let UPLOAD_FOLDER: string;
   if (requested === "seller") {
     const check = await verifyUserRequest(request);

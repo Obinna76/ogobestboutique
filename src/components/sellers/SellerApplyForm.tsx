@@ -11,6 +11,8 @@ import { aboutYouPartError, EMPTY_ABOUT_YOU } from "@/lib/registration/about-you
 import { useAccountStore } from "@/lib/store/account-store";
 import { AboutYouFields, type AboutYouDraft } from "@/components/ui/AboutYouFields";
 import { Stepper, StepNav } from "@/components/ui/Stepper";
+import { LiveSelfie } from "@/components/ui/LiveSelfie";
+import type { SelfieSubmit } from "@/lib/business/selfie-schema";
 import { ErrorLine, PartnerCard, inputClass, labelClass } from "@/components/partner/ui";
 import type { ProductImage, Seller } from "@/types/store";
 
@@ -20,6 +22,7 @@ const STEPS = [
   { title: "Business" },
   { title: "Shop" },
   { title: "Payout" },
+  { title: "Selfie" },
   { title: "Agreement" },
 ];
 const LAST_STEP = STEPS.length - 1;
@@ -36,6 +39,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
   const [banks, setBanks] = useState<PaystackBankOption[]>([]);
   const [bankLoadError, setBankLoadError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
+  const [selfie, setSelfie] = useState<SelfieSubmit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -67,6 +71,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
       if (!shopFile) return "Upload a photo of your shop front.";
       return null;
     }
+    if (index === 5) return selfie ? null : "Take your live selfie to continue.";
     if (index === 4) {
       const bank = sellerApplicationSchema.pick({ bankCode: true, accountNumber: true }).safeParse({ bankCode, accountNumber });
       return bank.success ? null : (bank.error.issues[0]?.message ?? "Check your bank details.");
@@ -90,7 +95,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
   }
 
   async function send() {
-    if (!shopFile) return;
+    if (!shopFile || !selfie) return;
     const bankName = banks.find((b) => b.code === bankCode)?.name ?? "";
     const draft = {
       ownerName: aboutValues.name,
@@ -100,6 +105,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
       bankCode,
       bankName,
       accountNumber,
+      selfie,
     };
     const check = sellerApplicationSchema
       .omit({ shopFrontImage: true, agreementAccepted: true })
@@ -203,7 +209,9 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
           </div>
         )}
 
-        {step === 5 && (
+        {step === 5 && <LiveSelfie onCaptured={setSelfie} />}
+
+        {step === 6 && (
           <div className="space-y-4">
             <p className={labelClass}>{SELLER_AGREEMENT_TITLE}</p>
             <div className="max-h-56 space-y-4 overflow-y-auto rounded-xl border border-[#DED9D0] bg-[#F7F5F2] p-4 text-xs leading-relaxed text-[#4D4942]">

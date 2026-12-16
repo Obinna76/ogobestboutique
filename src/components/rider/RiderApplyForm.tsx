@@ -9,10 +9,12 @@ import { useAccountStore } from "@/lib/store/account-store";
 import { stateName } from "@/lib/constants/nigeria-states";
 import { AboutYouFields, type AboutYouDraft } from "@/components/ui/AboutYouFields";
 import { Stepper, StepNav } from "@/components/ui/Stepper";
+import { LiveSelfie } from "@/components/ui/LiveSelfie";
+import type { SelfieSubmit } from "@/lib/business/selfie-schema";
 import { ErrorLine, PartnerCard, inputClass, labelClass } from "@/components/partner/ui";
 import type { Rider } from "@/types/store";
 
-const STEPS = [{ title: "Name" }, { title: "Contact" }, { title: "Riding" }, { title: "Plate" }, { title: "Review" }];
+const STEPS = [{ title: "Name" }, { title: "Contact" }, { title: "Riding" }, { title: "Plate" }, { title: "Selfie" }, { title: "Review" }];
 
 /** Rider application in short steps, each with only a few fields. The store reviews it before the rider can take deliveries. */
 export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) => void }) {
@@ -21,6 +23,7 @@ export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) =>
   const [about, setAbout] = useState<AboutYouDraft>({ ...EMPTY_ABOUT_YOU, email: accountEmail, sameAsPhone: true });
   const [riding, setRiding] = useState({ state: "", vehicleType: "", plateNumber: "" });
   const [confirmed, setConfirmed] = useState(false);
+  const [selfie, setSelfie] = useState<SelfieSubmit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -35,6 +38,7 @@ export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) =>
       return check.success ? null : (check.error.issues[0]?.message ?? "Check your riding details.");
     }
     if (index === 3) return null;
+    if (index === 4) return selfie ? null : "Take your live selfie to continue.";
     return confirmed ? null : "Please confirm your details are correct.";
   }
 
@@ -54,7 +58,9 @@ export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) =>
   }
 
   async function send() {
+    if (!selfie) return setError("Take your live selfie to continue.");
     const parsed = riderApplicationSchema.safeParse({
+      selfie,
       name: aboutValues.name,
       phone: aboutValues.phone,
       whatsappNumber: aboutValues.whatsappNumber,
@@ -118,7 +124,9 @@ export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) =>
             </label>
           )}
 
-          {step === 4 && (
+          {step === 4 && <LiveSelfie onCaptured={setSelfie} />}
+
+          {step === 5 && (
             <div className="space-y-5">
               <dl className="divide-y divide-[#ECE8E1] rounded-xl border border-[#ECE8E1] text-xs">
                 <ReviewRow label="Name" value={aboutValues.name} />

@@ -1,7 +1,9 @@
 import "server-only";
+import { assertSelfieForApproval } from "@/lib/business/selfie-server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import type { Rider, RiderStatus } from "@/types/store";
 import type { RiderApplicationInput, RiderProfileInput } from "@/lib/riders/schema";
+import type { SelfieRecord } from "@/lib/business/selfie-schema";
 import { FieldValue } from "firebase-admin/firestore";
 
 export const RIDERS_COLLECTION = "riders";
@@ -27,6 +29,7 @@ export async function createRiderApplication(input: {
   uid: string;
   email: string;
   application: RiderApplicationInput;
+  selfie: SelfieRecord;
 }): Promise<Rider> {
   const now = new Date().toISOString();
   const rider: Rider = {
@@ -39,6 +42,7 @@ export async function createRiderApplication(input: {
     ...(input.application.plateNumber ? { plateNumber: input.application.plateNumber } : {}),
     phone: input.application.phone,
     status: "pending",
+    selfie: input.selfie,
     createdAt: now,
     updatedAt: now,
   };
@@ -78,6 +82,7 @@ export async function setRiderStatus(uid: string, status: RiderStatus): Promise<
   const snap = await ref.get();
   if (!snap.exists) return null;
 
+  if (status === "approved") assertSelfieForApproval(snap.data() ?? {});
   const user = await auth.getUser(uid);
   const claims = { ...user.customClaims };
   if (status === "approved") claims.rider = true;

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SelfieRequiredError } from "@/lib/business/selfie-server";
 import { z } from "zod";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { setRiderStatus } from "@/lib/riders/riders";
@@ -34,6 +35,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ri
     if (!rider) return NextResponse.json({ error: "Rider not found." }, { status: 404 });
     return NextResponse.json({ rider });
   } catch (error) {
+    if (error instanceof SelfieRequiredError) return NextResponse.json({ error: error.message }, { status: 409 });
     console.error("[rider-status]", error);
     return NextResponse.json({ error: "Could not update this rider." }, { status: 500 });
   }

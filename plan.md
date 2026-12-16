@@ -257,3 +257,56 @@
 - Fees are entered by admin per state; no default amounts.
 - Enugu is a branch; every state has a collection centre.
 - Customers must have a state before checkout.
+
+
+---
+
+## Phase 13 — Registration, Business Accounts & Workspaces *(Built and pushed · browser testing pending)*
+**Goal**: Customers and business owners each get the right sign-up, and business accounts cannot mix with buyer accounts.
+
+- [x] **Customer sign-up in four steps**: Name → Contact (WhatsApp, email) → Delivery (state, address, nearest bus stop) → Password. Google sign-ups complete a "one more step" screen (phone, WhatsApp, state, address, bus stop).
+- [x] **Step-by-step partner applications**: Rider (5 steps), Seller (6 steps), Collection officer (3 steps). Each step has Back and Next; the last step submits.
+- [x] **Partner portal**: `/business` hub with rider, seller and collection officer workspaces and a profile menu with editable details.
+- [x] **Separate business accounts**: a business account is created with its own email and password (`POST /api/partner/register`). The server sets an `accountType: "partner"` custom claim, which the client cannot set.
+- [x] **Customers cannot apply as a business**; application routes return a message pointing to the Business page.
+- [x] **Business accounts cannot shop**: checkout, likes and order history refuse them (403). Customer pages (`/account`, `/likes`, `/track`, `/orders`) redirect them to their workspace.
+- [x] **Workspace routes moved** from `/partner/...` to `/business/...`. Old `/rider` and `/seller` links redirect to the new pages.
+- [x] **Wording**: "OgoBest Business", "Register a business", "Create business account". The seller page shows login and the application in place, instead of a link to another page.
+- [ ] **Run the one-time migration** `POST /api/admin/partner-accounts` (admin token) so that riders, sellers and officers who applied before this change get the business claim.
+- [ ] Browser test: customer sign-up, Google sign-up, each partner application, business sign-up, redirects.
+
+---
+
+## Phase 14 — Live Selfie Verification for Business Accounts *(Built · not yet committed · browser testing pending)*
+**Goal**: Every business applicant proves a real person is applying, using a live camera selfie.
+
+- [x] **Live selfie step** in the rider, seller and collection officer applications. Camera only; there is no file upload. The person looks straight ahead, then does two challenges in random order: blink, and turn their head to one side. Checks run in the browser with MediaPipe Face Landmarker. Three frames are captured.
+- [x] **Private frames**: uploaded as authenticated Cloudinary images in `ogobest/selfies`. Never public.
+- [x] **Server checks**: one-time nonce that expires after 5 minutes; frame names must match the nonce; frames must exist on Cloudinary before the application is saved.
+- [x] **Existing business accounts** without a selfie see the selfie step before their workspace (`SelfieGate`). New applicants are not blocked.
+- [x] **Admin review**: frames shown on rider, collection officer and seller records through short-lived signed links. Approving a record without a selfie returns 409.
+- [x] **Packages added**: `@mediapipe/tasks-vision`, `cloudinary`.
+- [ ] Browser test with a real camera: challenges pass for real movement and fail for a still photo.
+- [ ] Confirm the turn check direction (it currently accepts either side).
+- [ ] Test the private frames: a direct Cloudinary URL without a signature must not load.
+
+---
+
+## Phase 15 — Customer Account, Orders & Order Page *(Built and pushed · browser testing pending)*
+**Goal**: Customers can see every order and its exact stage, with the detail on its own page.
+
+- [x] **Orders list** (`/track`): one compact row per order with a status dot (yellow = payment awaiting confirmation, steady green = ready, pulsing green = in transit or out for delivery, grey = delivered or completed, red = cancelled), plus the order date and time.
+- [x] **Order page** (`/orders/[orderId]`): one stage card with the order code and a "More details" button; Order received card; rider card; items, totals and WhatsApp support.
+- [x] **More details page** (`/orders/[orderId]/details`): route map card, Delivery Checkpoint History, and sellers in the order with each shop's state and a location icon.
+- [x] **Seller location on lookup**: state only. Street address and bank details stay private.
+
+---
+
+## Phase 16 — Navigation, Admin Tools & Partner Pages *(Built and pushed · browser testing pending)*
+**Goal**: Simpler navigation outside the home page, safe admin deletes, and cleaner partner lists.
+
+- [x] **Header outside the home page**: a back arrow replaces the menu, and the page name replaces the OGOBEST wordmark. Business accounts don't see the cart or likes icons.
+- [x] **Admin delete** for riders, collection officers and sellers. A seller with any order cannot be deleted; deleting a seller also removes their products.
+- [x] **Partner lists**: compact one-row tracking cards for riders (buckets, single deliveries), sellers (orders) and collection officers.
+- [x] **Rider delivery page**: route map backdrop on the tracking card.
+- [ ] Browser check of the header on mobile and desktop, and of the page names for every route.

@@ -1,5 +1,6 @@
 "use client";
 
+import { SelfieReview } from "@/components/admin/SelfieReview";
 import { useEffect, useMemo, useState } from "react";
 import { deleteRiderAdmin, fetchAdminRiders, setRiderStatusAdmin } from "@/lib/riders/client";
 import type { Rider } from "@/types/store";
@@ -155,28 +156,43 @@ function RiderRow({
   deleting: boolean;
   disabled: boolean;
 }) {
+  const [showSelfie, setShowSelfie] = useState(false);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-[#111111]">{rider.name}</p>
-        <p className="text-[11px] text-[#6E6A63]">
-          {rider.whatsappNumber ?? rider.phone} · {rider.email}
-          {rider.state ? ` · ${rider.state}` : ""}
-          {rider.vehicleType ? ` · ${rider.vehicleType}` : ""}
-          {rider.plateNumber ? ` · ${rider.plateNumber}` : ""}
-        </p>
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-[#111111]">{rider.name}</p>
+          <p className="text-[11px] text-[#6E6A63]">
+            {rider.whatsappNumber ?? rider.phone} · {rider.email}
+            {rider.state ? ` · ${rider.state}` : ""}
+            {rider.vehicleType ? ` · ${rider.vehicleType}` : ""}
+            {rider.plateNumber ? ` · ${rider.plateNumber}` : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSelfie((v) => !v)}
+            className="rounded-full border border-[#DED9D0] px-3 py-1.5 text-[11px] font-semibold text-[#111111] hover:border-[#111111]"
+          >
+            {showSelfie ? "Hide selfie" : "Selfie"}
+          </button>
+          {children}
+          <button
+            type="button"
+            onClick={onDelete}
+            disabled={disabled}
+            className="rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-semibold text-red-700 disabled:opacity-40"
+          >
+            {deleting ? "Deleting…" : "Delete"}
+          </button>
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        {children}
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={disabled}
-          className="rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-semibold text-red-700 disabled:opacity-40"
-        >
-          {deleting ? "Deleting…" : "Delete"}
-        </button>
-      </div>
+      {showSelfie && (
+        <div className="px-4 pb-4">
+          <SelfieReview selfie={rider.selfie} />
+        </div>
+      )}
     </div>
   );
 }

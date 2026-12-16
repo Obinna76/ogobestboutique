@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { SelfieRequiredError } from "@/lib/business/selfie-server";
 import { z } from "zod";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { setSellerStatus } from "@/lib/sellers/sellers";
@@ -46,7 +47,13 @@ export async function PATCH(
   }
 
   const { sellerId } = await params;
-  const seller = await setSellerStatus(sellerId, parsed.data.status);
+  let seller: Awaited<ReturnType<typeof setSellerStatus>>;
+  try {
+    seller = await setSellerStatus(sellerId, parsed.data.status);
+  } catch (error) {
+    if (error instanceof SelfieRequiredError) return NextResponse.json({ error: error.message }, { status: 409 });
+    throw error;
+  }
   if (!seller) return NextResponse.json({ error: "Seller not found." }, { status: 404 });
   return NextResponse.json({ seller });
 }

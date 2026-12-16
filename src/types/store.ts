@@ -1,3 +1,4 @@
+import type { SelfieRecord } from "@/lib/business/selfie-schema";
 export type CategorySlug =
   | "womens-wear"
   | "mens-wear"
@@ -116,6 +117,8 @@ export type RiderStatus = "pending" | "approved" | "rejected";
 
 /** A rider who applied on the site and was approved by the admin. */
 export interface Rider {
+  /** Live selfie taken at application (private frames). */
+  selfie?: SelfieRecord;
   id: string;
   email: string;
   name: string;
@@ -133,6 +136,8 @@ export interface Rider {
 
 /** A collection officer for one state. Approved by the admin; works only that state's centre. */
 export interface CollectionOfficer {
+  /** Live selfie taken at application (private frames). */
+  selfie?: SelfieRecord;
   id: string;
   email: string;
   name: string;
@@ -346,6 +351,8 @@ export interface SellerBankAccount {
 }
 
 export interface Seller {
+  /** Live selfie taken at application (private frames). */
+  selfie?: SelfieRecord;
   /** Firebase Auth UID of the seller. Also the document ID. */
   id: string;
   email: string;

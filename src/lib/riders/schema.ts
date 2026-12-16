@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isNigerianStateId } from "@/lib/constants/nigeria-states";
 import { normalizeNigerianWhatsApp } from "@/lib/utils/whatsapp";
+import { selfieSubmitSchema } from "@/lib/business/selfie-schema";
 
 export const RIDER_VEHICLES = ["bike", "car", "van", "bus"] as const;
 
@@ -18,6 +19,7 @@ export const riderApplicationSchema = z.object({
   state: z.string().refine(isNigerianStateId, "Choose the state you ride in."),
   vehicleType: z.enum(RIDER_VEHICLES, { message: "Choose your vehicle type." }),
   plateNumber: z.string().trim().max(30).optional().or(z.literal("")),
+  selfie: selfieSubmitSchema,
   confirmed: z.literal(true, { message: "Please confirm your details are correct." }),
 });
 

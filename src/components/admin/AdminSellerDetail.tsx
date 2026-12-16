@@ -1,5 +1,6 @@
 "use client";
 
+import { SelfieReview } from "@/components/admin/SelfieReview";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -153,6 +154,8 @@ export function AdminSellerDetail({ sellerId }: { sellerId: string }) {
                 <Detail label="Applied" value={new Date(seller.createdAt).toLocaleDateString("en-NG")} />
                 <Detail label="State" value={stateName(seller.state) || "Not set"} />
               </dl>
+
+              <SelfieReview selfie={seller.selfie} />
 
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-56 flex-1">
