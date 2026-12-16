@@ -1107,10 +1107,10 @@ export function AdminProductsPanel({
                       {product.name}
                     </p>
                     {!sellerMode && (
-                      product.sellerId ? (
+                      product.sellerId && sellerNames[product.sellerId] ? (
                         <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600">
                           <BadgeCheck className="h-3.5 w-3.5" />
-                          {sellerNames[product.sellerId] ?? "Seller"}
+                          {sellerNames[product.sellerId]}
                         </p>
                       ) : (
                         <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600">
