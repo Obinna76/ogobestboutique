@@ -17,11 +17,12 @@ import { TrackingCard } from "@/components/ui/TrackingCard";
 import { useAccountStore } from "@/lib/store/account-store";
 import { logOut } from "@/lib/firebase/account";
 import { SellerApplyForm } from "@/components/sellers/SellerApplyForm";
+import { SellerOverview } from "@/components/sellers/SellerOverview";
 import { PartnerSignUpCard } from "@/components/partner/PartnerSignUpCard";
 import type { Product, Seller } from "@/types/store";
 import type { SellerOrderView } from "@/lib/sellers/seller-orders";
 
-type Tab = "products" | "orders";
+type Tab = "overview" | "products" | "orders";
 
 export function SellerDashboard() {
   const status = useAccountStore((s) => s.status);
@@ -29,7 +30,7 @@ export function SellerDashboard() {
   const isPartner = useAccountStore((s) => s.isPartner);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [tab, setTab] = useState<Tab>("products");
+  const [tab, setTab] = useState<Tab>("overview");
   const [orders, setOrders] = useState<SellerOrderView[]>([]);
   const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [ordersError, setOrdersError] = useState<string | null>(null);
@@ -125,46 +126,66 @@ export function SellerDashboard() {
     );
   }
 
+  const navItems: { key: Tab; label: string; badge?: number }[] = [
+    { key: "overview", label: "Dashboard" },
+    { key: "products", label: "Products" },
+    { key: "orders", label: "Orders", badge: waitingCount },
+  ];
+
   return (
     <Shell>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold tracking-wider text-[#6E6A63] uppercase">Seller dashboard</p>
-          <h1 className="font-sans text-2xl font-extrabold tracking-tight text-[#111111]">{seller.businessName}</h1>
-        </div>
-        <div className="flex gap-1.5">
-          {(["products", "orders"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={`rounded-full px-4 py-2 text-xs font-semibold capitalize transition ${
-                tab === t ? "bg-[#111111] text-white" : "bg-[#F7F5F2] text-[#111111] hover:bg-[#ECE8E1]"
-              }`}
-            >
-              {t}
-              {t === "orders" && waitingCount > 0 && (
-                <span
-                  aria-label={`${waitingCount} orders waiting`}
-                  className="ml-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white"
+      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <nav aria-label="Seller sections" className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+            {navItems.map((item) => {
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex shrink-0 items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left text-sm font-semibold transition ${
+                    active ? "bg-[#111111] text-white" : "text-[#111111] hover:bg-[#F7F5F2]"
+                  }`}
                 >
-                  {waitingCount}
-                </span>
-              )}
-            </button>
-          ))}
+                  {item.label}
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span aria-label={`${item.badge} orders waiting`} className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        <div className="min-w-0">
+          {tab === "overview" && (
+            <SellerOverview
+              seller={seller}
+              orders={orders}
+              ordersLoaded={ordersLoaded}
+              waitingCount={waitingCount}
+              onOpenOrders={() => setTab("orders")}
+              onOpenProducts={() => setTab("products")}
+            />
+          )}
+          {tab === "products" && (
+            <div className="space-y-4">
+              <h2 className="font-sans text-2xl font-extrabold tracking-tight text-[#111111]">Products</h2>
+              <SellerProductsTab />
+            </div>
+          )}
+          {tab === "orders" && (
+            <div className="space-y-4">
+              <h2 className="font-sans text-2xl font-extrabold tracking-tight text-[#111111]">Orders</h2>
+              <SellerOrdersTab orders={orders} loaded={ordersLoaded} error={ordersError} />
+            </div>
+          )}
         </div>
       </div>
-
-      {tab === "products" ? (
-        <SellerProductsTab />
-      ) : (
-        <SellerOrdersTab
-          orders={orders}
-          loaded={ordersLoaded}
-          error={ordersError}
-        />
-      )}
     </Shell>
   );
 }
