@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { saveDeliveryAddress } from "@/lib/firebase/account";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Accessibility,
   ArrowRight,
@@ -61,6 +61,46 @@ function useIsClient(): boolean {
 }
 
 
+/**
+ * The buyer's checkout draft and last confirmation, kept in session storage so a reload does not lose them.
+ * Session storage is per tab and is cleared when the tab closes.
+ */
+const CHECKOUT_STORAGE_KEY = "ogobest-checkout";
+
+interface CheckoutDraft {
+  fullName: string;
+  phone: string;
+  email: string;
+  fulfillmentType: FulfillmentType;
+  chosenState: string;
+  addressDraft: string;
+  addressEdited: boolean;
+  deliveryNote: string;
+  paymentMethod: PaymentMethod;
+}
+
+interface CheckoutSaved {
+  draft?: CheckoutDraft;
+  order?: Order;
+}
+
+function readSaved(): CheckoutSaved {
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as CheckoutSaved) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSaved(value: CheckoutSaved) {
+  try {
+    sessionStorage.setItem(CHECKOUT_STORAGE_KEY, JSON.stringify(value));
+  } catch {
+    // Storage can be full or blocked. The checkout still works without it.
+  }
+}
+
 export function CheckoutClient() {
   const isClient = useIsClient();
   const items = useCartStore((state) => state.items);
@@ -100,6 +140,52 @@ export function CheckoutClient() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // Restore the draft and last confirmation after mount, so server and browser render the same HTML.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const saved = readSaved();
+      if (saved.draft) {
+        const d = saved.draft;
+        setFullName(d.fullName);
+        setPhone(d.phone);
+        setEmail(d.email);
+        setFulfillmentType(d.fulfillmentType);
+        setChosenState(d.chosenState);
+        setAddressDraft(d.addressDraft);
+        setAddressEdited(d.addressEdited);
+        setDeliveryNote(d.deliveryNote);
+        setPaymentMethod(d.paymentMethod);
+      }
+      if (saved.order) setSubmittedOrder(saved.order);
+      restoredRef.current = true;
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Save the draft as the buyer types. Nothing is saved before the restore above has run.
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    writeSaved({
+      ...readSaved(),
+      draft: {
+        fullName,
+        phone,
+        email,
+        fulfillmentType,
+        chosenState,
+        addressDraft,
+        addressEdited,
+        deliveryNote,
+        paymentMethod,
+      },
+    });
+  }, [fullName, phone, email, fulfillmentType, chosenState, addressDraft, addressEdited, deliveryNote, paymentMethod]);
 
   // Same-state means every item is sold from the delivery state. Only then can the buyer pay on delivery.
   const sameStateDelivery =
@@ -200,6 +286,8 @@ export function CheckoutClient() {
       }
       clearCart();
       setSubmittedOrder(data.order);
+      // Keep the confirmation for a reload. This replaces the saved draft, which is no longer needed.
+      writeSaved({ order: data.order });
       // A changed address is remembered on the account for next time. A failure here never blocks the order.
       if (addressChangedFromSaved && accountUser) {
         saveDeliveryAddress(accountUser.uid, addressDraft).catch(() => undefined);
@@ -211,8 +299,8 @@ export function CheckoutClient() {
     }
   }
 
-  // Confirmation View
-  if (submittedOrder) {
+  // Confirmation View. Shown only while the cart is empty, so a later new order starts with the form.
+  if (submittedOrder && items.length === 0) {
     const transferWhatsAppUrl = buildTransferProofWhatsAppUrl({
       orderCode: submittedOrder.orderCode,
       totalKobo: submittedOrder.totalKobo,
