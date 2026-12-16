@@ -3,10 +3,19 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Heart, Menu, Search, ShoppingBag, ShieldCheck, Store, User, X } from "lucide-react";
+import { ArrowLeft, Briefcase, Heart, Menu, Search, ShoppingBag, ShieldCheck, Store, Truck, User, Warehouse, X, type LucideIcon } from "lucide-react";
 import { selectCartCount, useCartStore } from "@/lib/store/cart-store";
 import { useAccountStore } from "@/lib/store/account-store";
 import { fetchMySeller } from "@/lib/sellers/client";
+import { fetchMyRider } from "@/lib/riders/client";
+import { fetchMyOfficer } from "@/lib/officers/client";
+
+/** The work icon a signed-in worker sees in place of the profile icon. */
+interface WorkLink {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+}
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -65,18 +74,35 @@ export function Navbar() {
   const openAuth = useAccountStore((state) => state.openAuth);
   const isSignedIn = accountStatus === "signed_in";
 
-  // Approved sellers get a dashboard button in place of the admin one.
-  const [isApprovedSeller, setIsApprovedSeller] = useState(false);
+  // Workers (partner accounts) see their work icon instead of the profile icon.
+  const [approvedWork, setApprovedWork] = useState<WorkLink[]>([]);
   useEffect(() => {
-    if (!isSignedIn || isAdmin) return;
+    if (!isSignedIn || isAdmin || !isPartner) return;
     let active = true;
-    fetchMySeller()
-      .then((seller) => active && setIsApprovedSeller(seller?.status === "approved"))
-      .catch(() => active && setIsApprovedSeller(false));
+    Promise.all([fetchMyRider().catch(() => null), fetchMySeller().catch(() => null), fetchMyOfficer().catch(() => null)]).then(
+      ([rider, seller, officer]) => {
+        if (!active) return;
+        const found: WorkLink[] = [];
+        if (rider?.status === "approved") found.push({ href: "/business/rider", label: "Rider workspace", icon: Truck });
+        if (seller?.status === "approved") found.push({ href: "/business/seller", label: "Seller dashboard", icon: Store });
+        if (officer?.status === "approved") found.push({ href: "/business/collection", label: "Collection centre", icon: Warehouse });
+        setApprovedWork(found);
+      },
+    );
     return () => {
       active = false;
     };
-  }, [isSignedIn, isAdmin]);
+  }, [isSignedIn, isAdmin, isPartner]);
+
+  // One approved role links straight to its workspace. Several, or none yet, link to the business page.
+  const workLink: WorkLink | null =
+    isSignedIn && isPartner && !isAdmin
+      ? approvedWork.length === 1
+        ? approvedWork[0]
+        : { href: "/business", label: "Business workspace", icon: Briefcase }
+      : null;
+  // Customers, and visitors who are signed out (the icon opens log in), see the profile icon.
+  const showProfile = !isAdmin && !isPartner;
 
   const mounted = useIsClient();
   // Workers (sellers, riders, officers) open their own partner pages by URL, so no worker links here.
@@ -188,26 +214,28 @@ export function Navbar() {
             </Link>
           )}
 
-          {!isAdmin && isApprovedSeller && (
+          {workLink && (
             <Link
-              href="/business/seller"
+              href={workLink.href}
               className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
-              aria-label="Seller dashboard"
-              title="Seller dashboard"
+              aria-label={workLink.label}
+              title={workLink.label}
             >
-              <Store className="h-[18px] w-[18px] stroke-[1.75]" />
+              <workLink.icon className="h-[18px] w-[18px] stroke-[1.75]" />
             </Link>
           )}
 
-          <button
-            type="button"
-            onClick={() => (isSignedIn ? router.push("/account") : openAuth("login"))}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
-            aria-label={isSignedIn ? "My account" : "Log in to your account"}
-            title={isSignedIn ? "My account" : "Log in"}
-          >
-            <User className="h-[18px] w-[18px] stroke-[1.75]" />
-          </button>
+          {showProfile && (
+            <button
+              type="button"
+              onClick={() => (isSignedIn ? router.push("/account") : openAuth("login"))}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition hover:bg-surface-muted"
+              aria-label={isSignedIn ? "My account" : "Log in to your account"}
+              title={isSignedIn ? "My account" : "Log in"}
+            >
+              <User className="h-[18px] w-[18px] stroke-[1.75]" />
+            </button>
+          )}
 
           {!isPartner && (
           <button
