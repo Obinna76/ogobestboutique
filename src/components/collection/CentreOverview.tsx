@@ -1,17 +1,11 @@
 "use client";
 
-import { ArrowRight, Boxes, Clock, Truck, Users } from "lucide-react";
+import { Boxes, ChevronRight, Clock, Truck, Users } from "lucide-react";
 import type { AwaitingGoods, OutstandingOrder } from "@/lib/collection/awaiting";
 import type { Seller } from "@/types/store";
-import { Panel, StatCard } from "@/components/ui/DashboardKit";
+import { CentreCard, CentreEmpty, CentreStat, OUTSTANDING_LABEL } from "@/components/collection/centre-ui";
 
 export type CentreTab = "confirm" | "submit" | "bucket";
-
-const OUTSTANDING_LABEL: Record<OutstandingOrder["status"], string> = {
-  awaiting_payment: "Waiting for payment",
-  awaiting_packing: "Not packed yet",
-  packed: "Packed, not yet brought in",
-};
 
 const LIST_LIMIT = 5;
 
@@ -37,74 +31,66 @@ export function CentreOverview({ stateName, sellers, awaiting, outstanding, read
     .sort((a, b) => b.waiting - a.waiting || a.name.localeCompare(b.name));
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm text-[#6E6A63]">Collection centre</p>
-        <h2 className="font-sans text-2xl font-extrabold tracking-tight text-[#111111]">{stateName} centre</h2>
-      </div>
+    <div className="space-y-5">
+      <header className="rounded-3xl bg-[#111111] p-5 text-white sm:p-6">
+        <p className="text-[11px] font-semibold tracking-wider text-white/60 uppercase">Collection centre</p>
+        <h2 className="mt-1 font-sans text-2xl font-extrabold tracking-tight sm:text-3xl">{stateName} centre</h2>
+        <p className="mt-2 text-sm text-white/70">
+          {awaiting.length} to confirm · {outstanding.length} yet to submit · {readyForBucket} ready for the bus
+        </p>
+      </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <CentreStat
           label="To confirm"
           value={String(awaiting.length)}
-          hint="Goods brought in, waiting for your confirmation"
+          hint="Brought in, waiting for you"
           icon={Boxes}
           onClick={() => onOpen("confirm")}
           highlight={awaiting.length > 0}
         />
-        <StatCard
-          label="Yet to submit"
-          value={String(outstanding.length)}
-          hint="Paid orders not yet brought in"
-          icon={Clock}
-          onClick={() => onOpen("submit")}
-        />
-        <StatCard
-          label="Ready to hand over"
-          value={String(readyForBucket)}
-          hint="Packages for the bus company"
-          icon={Truck}
-          onClick={() => onOpen("bucket")}
-        />
-        <StatCard label="Sellers here" value={String(sellers.length)} hint="Sellers in this state" icon={Users} />
+        <CentreStat label="Yet to submit" value={String(outstanding.length)} hint="Paid, not brought in" icon={Clock} onClick={() => onOpen("submit")} />
+        <CentreStat label="Ready for bus" value={String(readyForBucket)} hint="Packages to hand over" icon={Truck} onClick={() => onOpen("bucket")} />
+        <CentreStat label="Sellers" value={String(sellers.length)} hint="Sellers in this state" icon={Users} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Panel
+      <div className="grid gap-5 lg:grid-cols-3">
+        <CentreCard
           title="Waiting to confirm"
-          className="lg:col-span-2"
+          count={awaiting.length}
           action={{ label: "Confirm goods", onClick: () => onOpen("confirm") }}
+          className="lg:col-span-2"
         >
           {awaiting.length === 0 ? (
-            <p className="text-sm text-[#6E6A63]">Nothing waiting. New arrivals show here.</p>
+            <CentreEmpty text="Nothing waiting. New arrivals show here." />
           ) : (
-            <ul className="divide-y divide-[#ECE8E1]">
+            <ul className="divide-y divide-[#F0EDE7]">
               {awaiting.slice(0, LIST_LIMIT).map((g) => (
                 <li key={`${g.orderId}:${g.sellerId}`} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[#111111]">
-                      {g.orderCode} <span className="font-normal text-[#6E6A63]">· {g.sellerName}</span>
+                    <p className="truncate text-sm font-semibold text-[#111111]">{g.orderCode}</p>
+                    <p className="truncate text-xs text-[#6E6A63]">
+                      {g.sellerName} · {g.items.join(", ")}
                     </p>
-                    <p className="truncate text-[11px] text-[#6E6A63]">{g.items.join(", ")}</p>
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#6E6A63]" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#6E6A63]" />
                 </li>
               ))}
             </ul>
           )}
-        </Panel>
+        </CentreCard>
 
-        <Panel title="Sellers in this state">
+        <CentreCard title="Sellers" count={sellerRows.length}>
           {sellerRows.length === 0 ? (
-            <p className="text-sm text-[#6E6A63]">No sellers in this state yet.</p>
+            <CentreEmpty text="No sellers in this state yet." />
           ) : (
-            <ul className="space-y-2.5 text-sm">
+            <ul className="divide-y divide-[#F0EDE7]">
               {sellerRows.slice(0, 8).map((s) => (
-                <li key={s.id} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate">{s.name}</span>
+                <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0 truncate text-sm text-[#111111]">{s.name}</span>
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                      s.waiting > 0 ? "bg-amber-100 text-amber-800" : "bg-[#F7F5F2] text-[#6E6A63]"
+                      s.waiting > 0 ? "bg-amber-100 text-amber-800" : "bg-[#F4F1EC] text-[#6E6A63]"
                     }`}
                   >
                     {s.waiting > 0 ? `${s.waiting} to confirm` : "None waiting"}
@@ -113,30 +99,30 @@ export function CentreOverview({ stateName, sellers, awaiting, outstanding, read
               ))}
             </ul>
           )}
-        </Panel>
+        </CentreCard>
       </div>
 
-      <Panel title="Still to be brought in" action={{ label: "See all", onClick: () => onOpen("submit") }}>
+      <CentreCard title="Still to be brought in" count={outstanding.length} action={{ label: "See all", onClick: () => onOpen("submit") }}>
         {outstanding.length === 0 ? (
-          <p className="text-sm text-[#6E6A63]">Every seller in this state has brought in their goods.</p>
+          <CentreEmpty text="Every seller in this state has brought in their goods." />
         ) : (
-          <ul className="divide-y divide-[#ECE8E1]">
+          <ul className="divide-y divide-[#F0EDE7]">
             {outstanding.slice(0, LIST_LIMIT).map((o) => (
-              <li key={`${o.orderId}:${o.sellerId}`} className="flex items-center justify-between gap-3 py-3">
+              <li key={`${o.orderId}:${o.sellerId}`} className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-[#111111]">
-                    {o.orderCode} <span className="font-normal text-[#6E6A63]">· {o.sellerName}</span>
+                  <p className="truncate text-sm font-semibold text-[#111111]">{o.orderCode}</p>
+                  <p className="truncate text-xs text-[#6E6A63]">
+                    {o.sellerName} · {o.items.join(", ")}
                   </p>
-                  <p className="truncate text-[11px] text-[#6E6A63]">{o.items.join(", ")}</p>
                 </div>
-                <span className="shrink-0 rounded-full bg-[#F7F5F2] px-2.5 py-1 text-[11px] font-semibold text-[#111111]">
+                <span className="w-fit shrink-0 rounded-full bg-[#F4F1EC] px-2.5 py-1 text-[11px] font-semibold text-[#111111]">
                   {OUTSTANDING_LABEL[o.status]}
                 </span>
               </li>
             ))}
           </ul>
         )}
-      </Panel>
+      </CentreCard>
     </div>
   );
 }
