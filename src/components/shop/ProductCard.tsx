@@ -4,14 +4,13 @@ import { optimizedImageUrl } from "@/lib/cloudinary/image";
 import { ProductImage } from "@/components/shop/ProductImage";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart, MapPin } from "lucide-react";
 import type { Product } from "@/types/store";
 import { formatNaira } from "@/lib/utils/currency";
 import { formatCompactCount } from "@/lib/utils/format-count";
 import { getProductTotalStock, getUniqueColors, productStateId } from "@/lib/utils/catalog";
 import { useAccountStore } from "@/lib/store/account-store";
 import { stateName } from "@/lib/constants/nigeria-states";
-import { previewDeliveryFeeKobo, useDeliveryTable } from "@/lib/collection/client";
 
 interface ProductCardProps {
   product: Product;
@@ -25,9 +24,7 @@ export function ProductCard({
   const liked = useAccountStore((s) => s.likedIds.includes(product.id));
   const serverLikeTotal = useAccountStore((s) => s.countOverrides[product.id]);
   const toggleLike = useAccountStore((s) => s.toggleLike);
-  const savedStateId = useAccountStore((s) => s.profile?.state ?? "");
-  const deliveryTable = useDeliveryTable();
-  const deliveryFeeKobo = previewDeliveryFeeKobo(deliveryTable, savedStateId, [productStateId(product)]);
+  const locationStateId = productStateId(product);
   const baseLikeTotal = (product.likeBoost ?? 0) + (product.likeCount ?? 0);
   const likeTotal = serverLikeTotal ?? baseLikeTotal;
   const [likePulse, setLikePulse] = useState(false);
@@ -155,9 +152,10 @@ export function ProductCard({
             </span>
           )}
         </div>
-        {savedStateId && deliveryFeeKobo != null && (
-          <p className="mt-0.5 text-[11px] text-[#6E6A63]">
-            Delivery to {stateName(savedStateId)}: {formatNaira(deliveryFeeKobo)}
+        {locationStateId && (
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-[#6E6A63]">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-green-600" aria-hidden />
+            <span className="truncate">{stateName(locationStateId)}</span>
           </p>
         )}
 
