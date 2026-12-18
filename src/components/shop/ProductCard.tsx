@@ -141,11 +141,11 @@ export function ProductCard({
       <div className="mt-3 flex flex-1 flex-col">
         <Link
           href={`/shop/product/${product.slug}`}
-          className="block text-[13px] font-semibold text-[#111111] transition hover:text-[#6E6A63]"
+          className="line-clamp-2 block text-[13px] font-semibold text-[#111111] transition hover:text-[#6E6A63]"
         >
           {product.name}
         </Link>
-        <div className="mt-0.5 flex items-center gap-2">
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
           <span className="text-[13px] font-medium text-[#6E6A63]">
             {formatNaira(product.priceKobo)}
           </span>
@@ -162,7 +162,7 @@ export function ProductCard({
         )}
 
         {uniqueColors.length > 0 && (
-          <div className="mt-2 flex items-center gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {uniqueColors.map((swatch) => {
               const isActive = selectedColor === swatch.color;
               return (
@@ -186,7 +186,7 @@ export function ProductCard({
           <div className="mt-3 pt-1">
             <Link
               href={`/shop/product/${product.slug}`}
-              className="inline-flex w-full items-center justify-center rounded-[4px] bg-[#111111] px-4 py-2 text-[11px] font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A]"
+              className="inline-flex w-full items-center justify-center rounded-[4px] bg-[#111111] px-2 py-2 text-[11px] font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] sm:px-4"
             >
               {totalStock > 0 ? "Select Size & Buy" : "View Details"}
             </Link>
