@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOrder, markOrderPaid } from "@/lib/checkout/payments";
 import { isValidWebhookSignature, verifyTransaction } from "@/lib/paystack/client";
+import { settlePayoutByReference } from "@/lib/payouts/payouts";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,18 @@ export async function POST(request: Request) {
   }
 
   const event = JSON.parse(rawBody) as { event?: string; data?: { reference?: string } };
+  if (event.event === "transfer.success" || event.event === "transfer.failed" || event.event === "transfer.reversed") {
+    if (!event.data?.reference) return NextResponse.json({ received: true });
+    try {
+      // Settles from Paystack's own record of the transfer, not from the event body alone.
+      await settlePayoutByReference(event.data.reference);
+      return NextResponse.json({ received: true });
+    } catch (error) {
+      console.error("[paystack-webhook-transfer]", error);
+      return NextResponse.json({ error: "Processing failed." }, { status: 500 });
+    }
+  }
+
   if (event.event !== "charge.success" || !event.data?.reference) {
     return NextResponse.json({ received: true });
   }

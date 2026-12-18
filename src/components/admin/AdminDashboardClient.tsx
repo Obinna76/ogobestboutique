@@ -24,7 +24,7 @@ import { Truck,
   Store,
   Users,
   X,
-Bike, ClipboardCheck } from "lucide-react";
+Bike, ClipboardCheck, Wallet } from "lucide-react";
 import { STORE_INFO } from "@/lib/constants/store";
 import { useAdminStore } from "@/lib/store/admin-store";
 import { formatNaira } from "@/lib/utils/currency";
@@ -43,8 +43,9 @@ import { AdminOfficersPanel } from "@/components/admin/AdminOfficersPanel";
 import { countWaitingByState } from "@/lib/collection/waiting";
 import { AdminRefundsPanel } from "@/components/admin/AdminRefundsPanel";
 import { AdminSettingsPanel } from "@/components/admin/AdminSettingsPanel";
+import { AdminPayoutsPanel } from "@/components/admin/AdminPayoutsPanel";
 
-type AdminTab = "overview" | "orders" | "store_orders" | "riders" | "officers" | "confirm_payment" | "products" | "sellers" | "collection" | "ready_delivery" | "customers" | "settings";
+type AdminTab = "overview" | "orders" | "store_orders" | "riders" | "officers" | "confirm_payment" | "products" | "sellers" | "collection" | "ready_delivery" | "payouts" | "customers" | "settings";
 
 const emptySubscribe = () => () => {};
 function useIsClient(): boolean {
@@ -262,6 +263,7 @@ export function AdminDashboardClient() {
       icon: Truck,
       badge: readyForDeliveryCount,
     },
+    { id: "payouts", label: "Payouts", icon: Wallet },
     { id: "customers", label: "Customers", icon: Users },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -517,6 +519,7 @@ export function AdminDashboardClient() {
             )}
 
             {activeTab === "riders" && <AdminRidersPanel />}
+            {activeTab === "payouts" && <AdminPayoutsPanel />}
             {activeTab === "officers" && <AdminOfficersPanel />}
 
             {activeTab === "store_orders" && (

@@ -1,6 +1,7 @@
 import "server-only";
 import { findOrderByCodeAndPhone } from "@/lib/checkout/lookup-order";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { payOutOrder } from "@/lib/payouts/payouts";
 import { markOrderDelivered } from "@/lib/tracking/mark-delivered";
 import type { Order, SellerDeliveryStatus, SellerSettlement } from "@/types/store";
 
@@ -106,6 +107,18 @@ async function completeOrder(orderId: string, by: "customer" | "auto", dueBefore
   });
 }
 
+/**
+ * Starts the automatic payouts for a closed order. A payout problem is logged and retried by the
+ * daily job; it never undoes the completed order.
+ */
+async function startPayouts(orderId: string): Promise<void> {
+  try {
+    await payOutOrder(orderId);
+  } catch (error) {
+    console.error("[payouts]", orderId, error);
+  }
+}
+
 /** The customer taps Received. Needs the order code and checkout phone number. */
 export async function confirmReceivedByCustomer(orderCode: string, phone: string): Promise<Order> {
   const order = await findOrderByCodeAndPhone(orderCode, phone);
@@ -114,7 +127,9 @@ export async function confirmReceivedByCustomer(orderCode: string, phone: string
   if (order.trackingStatus === "out_for_delivery") {
     await markOrderDelivered(order.id, "Received by customer");
   }
-  return completeOrder(order.id, "customer");
+  const completed = await completeOrder(order.id, "customer");
+  await startPayouts(order.id);
+  return completed;
 }
 
 /** Daily job: closes orders that have waited the full window with no confirmation. Returns how many closed. */
@@ -130,6 +145,7 @@ export async function completeDueOrders(now: Date = new Date()): Promise<number>
     try {
       await completeOrder(doc.id, "auto", dueBefore);
       completed += 1;
+      await startPayouts(doc.id);
     } catch {
       // Skip orders that changed since the query; the next run will pick them up.
     }

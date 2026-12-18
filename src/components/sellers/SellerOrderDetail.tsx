@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { TrackingCard, type DotTone } from "@/components/ui/TrackingCard";
 import { fetchSellerOrders, postSellerDelivery } from "@/lib/sellers/client";
 import { SELLER_DELIVERY_LABELS, SELLER_DELIVERY_STEPS, sellerOrderStatusLabel } from "@/lib/sellers/delivery-steps";
 import { formatNaira } from "@/lib/utils/currency";
 import { useAccountStore } from "@/lib/store/account-store";
 import type { SellerDeliveryStatus } from "@/types/store";
-import type { SellerOrderView } from "@/lib/sellers/seller-orders";
+import type { SellerOrderView, SellerRiderView } from "@/lib/sellers/seller-orders";
 
 /** One order for the signed-in seller, on its own page. */
 export function SellerOrderDetail({ orderId }: { orderId: string }) {
@@ -21,17 +22,22 @@ export function SellerOrderDetail({ orderId }: { orderId: string }) {
   useEffect(() => {
     if (status !== "signed_in") return;
     let active = true;
-    fetchSellerOrders()
-      .then((list) => {
-        if (!active) return;
-        const found = list.find((o) => o.id === orderId) ?? null;
-        setOrder(found);
-        if (!found) setError("This order was not found on your account.");
-      })
-      .catch((err: unknown) => active && setError(err instanceof Error ? err.message : "Could not load this order."))
-      .finally(() => active && setLoaded(true));
+    // Reloads every minute so the rider's accept, pickup and delivery show up without a refresh.
+    const load = () =>
+      fetchSellerOrders()
+        .then((list) => {
+          if (!active) return;
+          const found = list.find((o) => o.id === orderId) ?? null;
+          setOrder(found);
+          if (!found) setError("This order was not found on your account.");
+        })
+        .catch((err: unknown) => active && setError(err instanceof Error ? err.message : "Could not load this order."))
+        .finally(() => active && setLoaded(true));
+    load();
+    const timer = window.setInterval(load, 60_000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
   }, [status, orderId]);
 
@@ -152,6 +158,18 @@ function SellerOrderCard({
         </div>
       </div>
 
+      <RiderStatusCard orderCode={order.orderCode} rider={order.rider} />
+
+      {order.riderEvents.length > 0 && (
+        <ol className="mt-4 space-y-1 border-l border-[#DED9D0] pl-3 text-xs text-[#6E6A63]">
+          {order.riderEvents.map((event) => (
+            <li key={`${event.label}-${event.at}`}>
+              <span className="font-semibold text-[#111111]">{event.label}</span> · {new Date(event.at).toLocaleString("en-NG")}
+            </li>
+          ))}
+        </ol>
+      )}
+
       {order.delivery.history.length > 0 && (
         <ol className="mt-4 space-y-1 border-l border-[#DED9D0] pl-3 text-xs text-[#6E6A63]">
           {order.delivery.history.map((event) => (
@@ -199,6 +217,52 @@ function SellerOrderCard({
         <p className="mt-4 text-xs font-semibold text-emerald-700">Collected by OgoBest.</p>
       ) : (
         <p className="mt-4 text-xs font-semibold text-emerald-700">Delivered</p>
+      )}
+    </div>
+  );
+}
+
+const RIDER_STAGE: Record<SellerRiderView["stage"], { status: string; tone: DotTone; footer: string }> = {
+  accepted: { status: "rider accepted", tone: "waiting", footer: "Waiting to collect from your shop" },
+  collected: { status: "picked up", tone: "active", footer: "On the way to the customer" },
+  out_for_delivery: { status: "out for delivery", tone: "active", footer: "With the rider for the customer" },
+  delivered: { status: "delivered", tone: "ready", footer: "Delivered to the customer" },
+};
+
+/** The rider's status for this order, in the same card style as the rider and customer tracking. */
+function RiderStatusCard({ orderCode, rider }: { orderCode: string; rider?: SellerRiderView }) {
+  if (!rider) {
+    return (
+      <div className="mt-4">
+        <TrackingCard
+          code={orderCode}
+          location="No rider has accepted this order yet"
+          status="waiting for rider"
+          active={false}
+          tone="idle"
+          footer="You will see the rider here as soon as one accepts"
+        />
+      </div>
+    );
+  }
+  const stage = RIDER_STAGE[rider.stage];
+  return (
+    <div className="mt-4 space-y-3">
+      <TrackingCard
+        code={orderCode}
+        location={`Rider: ${rider.name}`}
+        status={stage.status}
+        active={stage.tone === "active"}
+        tone={stage.tone}
+        footer={stage.footer}
+      />
+      {rider.phone && (
+        <a
+          href={`tel:${rider.phone}`}
+          className="inline-flex h-10 items-center rounded-full border border-[#DED9D0] px-5 text-xs font-semibold text-[#111111] hover:bg-[#F7F5F2]"
+        >
+          Call rider {rider.phone}
+        </a>
       )}
     </div>
   );

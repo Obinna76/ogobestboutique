@@ -11,6 +11,7 @@ import { RIDER_VEHICLES } from "@/lib/riders/schema";
 import { stateName } from "@/lib/constants/nigeria-states";
 import type { CollectionOfficer, PayoutBankAccount, Rider, Seller } from "@/types/store";
 import { PayoutAccountCard, PayoutAccountPrompt } from "@/components/partner/PayoutAccountCard";
+import { PayoutHistory } from "@/components/partner/PayoutHistory";
 import { ErrorLine, NoticeLine, PartnerCard, PartnerHeader, StatusBadge, inputClass, labelClass } from "@/components/partner/ui";
 
 export type PartnerRole = "rider" | "seller" | "collection";
@@ -230,6 +231,7 @@ export function PartnerProfilePage({ role }: { role: PartnerRole }) {
         <>
           <PayoutAccountPrompt bank={(record as Rider | Seller).bank} onSaved={onBankSaved} />
           <PayoutAccountCard bank={(record as Rider | Seller).bank} onSaved={onBankSaved} />
+          <PayoutHistory />
         </>
       )}
 

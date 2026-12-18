@@ -288,8 +288,8 @@ export interface SellerSettlement {
   commissionKobo: number;
   /** What the seller is paid: gross minus commission. */
   netKobo: number;
-  /** Set to "ready_for_payout" when completed. The admin marks it "paid" in step 6. */
-  status: "ready_for_payout" | "paid";
+  /** "ready_for_payout" until the automatic payout starts; then processing, paid or failed. */
+  status: "ready_for_payout" | "processing" | "paid" | "failed";
   readyAt: string;
 }
 

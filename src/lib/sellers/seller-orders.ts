@@ -40,6 +40,20 @@ export interface SellerOrderView {
   readyToPack: boolean;
   /** Same-state orders skip the collection centre: a rider collects from the shop once packed. */
   sameState: boolean;
+  /** The rider who accepted this seller's part, once one has. */
+  rider?: SellerRiderView;
+  /** Rider milestones in time order, for the seller's timeline. */
+  riderEvents: Array<{ label: string; at: string }>;
+}
+
+export interface SellerRiderView {
+  name: string;
+  phone: string;
+  /** accepted: rider took the job. collected: picked up from the shop. out_for_delivery and delivered: the order is with the customer's leg or done. */
+  stage: "accepted" | "collected" | "out_for_delivery" | "delivered";
+  acceptedAt: string;
+  pickedUpAt?: string;
+  deliveredAt?: string;
 }
 
 
@@ -49,6 +63,38 @@ function requireDb() {
   return db;
 }
 
+/** The rider for this seller's part: a same-state shop pickup, or an interstate handover the rider accepted. */
+function riderFor(order: Order, sellerId: string): SellerRiderView | undefined {
+  const pickup = order.shopPickups?.[sellerId];
+  const handover = order.handovers?.[sellerId];
+  const accepted = pickup ?? (handover?.acceptedAt && handover.riderName ? handover : undefined);
+  if (!accepted?.acceptedAt || !accepted.riderName) return undefined;
+  const pickedUpAt = pickup?.pickedUpAt;
+  const stage: SellerRiderView["stage"] = order.deliveredAt
+    ? "delivered"
+    : order.trackingStatus === "out_for_delivery"
+      ? "out_for_delivery"
+      : pickedUpAt
+        ? "collected"
+        : "accepted";
+  return {
+    name: accepted.riderName,
+    phone: accepted.riderPhone ?? "",
+    stage,
+    acceptedAt: accepted.acceptedAt,
+    pickedUpAt,
+    deliveredAt: order.deliveredAt,
+  };
+}
+
+function riderEventsFor(rider: SellerRiderView | undefined): Array<{ label: string; at: string }> {
+  if (!rider) return [];
+  const events = [{ label: "Rider accepted", at: rider.acceptedAt }];
+  if (rider.pickedUpAt) events.push({ label: "Picked up from your shop", at: rider.pickedUpAt });
+  if (rider.deliveredAt) events.push({ label: "Delivered to the customer", at: rider.deliveredAt });
+  return events;
+}
+
 function toView(order: Order, sellerId: string, sellerState: string | undefined): SellerOrderView {
   const items = order.items.filter((item) => item.sellerId === sellerId);
   const delivery: SellerDelivery = order.sellerDeliveries?.[sellerId] ?? {
@@ -56,7 +102,10 @@ function toView(order: Order, sellerId: string, sellerState: string | undefined)
     history: [],
     updatedAt: order.createdAt,
   };
+  const rider = riderFor(order, sellerId);
   return {
+    rider,
+    riderEvents: riderEventsFor(rider),
     id: order.id,
     orderCode: order.orderCode,
     createdAt: order.createdAt,
