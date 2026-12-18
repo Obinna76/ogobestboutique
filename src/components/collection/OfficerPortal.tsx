@@ -4,19 +4,18 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { getClientAuth, isFirebaseClientConfigured } from "@/lib/firebase/client";
-import { useAccountStore } from "@/lib/store/account-store";
 import { PartnerCard, PartnerHeader, StatusBadge } from "@/components/partner/ui";
 import { OfficerApplyForm } from "@/components/collection/OfficerApplyForm";
 import { fetchMyOfficer } from "@/lib/officers/client";
 import { stateName } from "@/lib/constants/nigeria-states";
 import type { CollectionOfficer } from "@/types/store";
+import { BusinessAuthCard } from "@/components/partner/BusinessAuthCard";
 
 type Gate = "checking" | "signed_out" | "officer" | "applicant";
 
 /** /business/collection: apply to run a state's centre, see the status, or go to your centre. */
 export function OfficerPortal() {
   const router = useRouter();
-  const openAuth = useAccountStore((s) => s.openAuth);
   const [gate, setGate] = useState<Gate>(() => (isFirebaseClientConfigured() ? "checking" : "signed_out"));
   const [officer, setOfficer] = useState<CollectionOfficer | null>(null);
 
@@ -46,17 +45,8 @@ export function OfficerPortal() {
   if (gate === "signed_out") {
     return (
       <div className="space-y-6">
-        <PartnerHeader eyebrow="Collection officer" title="Run your state's collection centre" subtitle="Apply to be a collection officer, or sign in if you already have an account." />
-        <PartnerCard className="mx-auto max-w-md text-center">
-          <p className="text-sm text-[#4D4942]">Sign in to apply or to open your centre.</p>
-          <button
-            type="button"
-            onClick={() => openAuth()}
-            className="mt-5 h-11 rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
-          >
-            Sign in
-          </button>
-        </PartnerCard>
+        <PartnerHeader eyebrow="Collection officer" title="Run your state's collection centre" subtitle="Log in to open your centre, or join to apply." />
+        <BusinessAuthCard businessType="collection officer" />
       </div>
     );
   }

@@ -36,7 +36,7 @@ export async function markExistingPartnerAccounts(): Promise<{ updated: number; 
 }
 
 /** Creates a partner-only account with email and password. Customers cannot apply with it, and partners cannot shop. */
-export async function createPartnerAccount(input: { name: string; email: string; password: string }): Promise<string> {
+export async function createPartnerAccount(input: { name?: string; email: string; password: string }): Promise<string> {
   const auth = getAdminAuth();
   if (!auth) throw new Error("Firebase is not configured.");
   const user = await auth.createUser({

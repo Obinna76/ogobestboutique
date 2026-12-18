@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PartnerCard, PartnerHeader } from "@/components/partner/ui";
-import { PartnerSignUpCard } from "@/components/partner/PartnerSignUpCard";
+import { HubRedirect } from "@/components/partner/HubRedirect";
 
 export const metadata: Metadata = {
   title: "OgoBest Business",
@@ -17,7 +17,8 @@ const WORKSPACES = [
 export default function PartnerHubPage() {
   return (
     <div className="space-y-6">
-      <PartnerHeader eyebrow="OgoBest Business" title="Choose your workspace" subtitle="Sign in with the account you registered with." />
+      <HubRedirect />
+      <PartnerHeader eyebrow="OgoBest Business" title="Choose your workspace"subtitle="Pick your business type to log in or join." />
       <div className="grid gap-3 sm:grid-cols-3">
         {WORKSPACES.map((w) => (
           <Link key={w.href} href={w.href} className="group">
@@ -29,7 +30,6 @@ export default function PartnerHubPage() {
           </Link>
         ))}
       </div>
-      <PartnerSignUpCard />
     </div>
   );
 }

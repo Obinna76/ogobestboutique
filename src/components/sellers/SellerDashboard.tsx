@@ -22,7 +22,7 @@ import { useAccountStore } from "@/lib/store/account-store";
 import { logOut } from "@/lib/firebase/account";
 import { SellerApplyForm } from "@/components/sellers/SellerApplyForm";
 import { SellerOverview } from "@/components/sellers/SellerOverview";
-import { PartnerSignUpCard } from "@/components/partner/PartnerSignUpCard";
+import { BusinessAuthCard } from "@/components/partner/BusinessAuthCard";
 import type { Product, Seller } from "@/types/store";
 import type { SellerOrderView } from "@/lib/sellers/seller-orders";
 
@@ -30,7 +30,6 @@ type Tab = "overview" | "products" | "orders";
 
 export function SellerDashboard() {
   const status = useAccountStore((s) => s.status);
-  const openAuth = useAccountStore((s) => s.openAuth);
   const isPartner = useAccountStore((s) => s.isPartner);
   const [seller, setSeller] = useState<Seller | null>(null);
   const router = useRouter();
@@ -79,17 +78,7 @@ export function SellerDashboard() {
   if (status === "signed_out") {
     return (
       <Shell>
-        <p className="text-sm text-[#4D4942]">Log in to open your seller dashboard, or register a business below.</p>
-        <button
-          type="button"
-          onClick={() => openAuth("login")}
-          className="mt-4 h-11 rounded-full bg-[#111111] px-6 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
-        >
-          Log in
-        </button>
-        <div className="mt-8">
-          <PartnerSignUpCard />
-        </div>
+        <BusinessAuthCard businessType="seller" />
       </Shell>
     );
   }

@@ -16,6 +16,7 @@ import { AdminCentreBucketPanel } from "@/components/admin/AdminCentreBucketPane
 import { ErrorLine, NoticeLine, PartnerCard } from "@/components/partner/ui";
 import { CentreOverview, OUTSTANDING_LABEL } from "@/components/collection/CentreOverview";
 import type { Order, Seller } from "@/types/store";
+import { BusinessAuthCard } from "@/components/partner/BusinessAuthCard";
 
 type Tab = "overview" | "confirm" | "submit" | "bucket";
 
@@ -25,7 +26,6 @@ type Tab = "overview" | "confirm" | "submit" | "bucket";
  */
 export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
   const status = useAccountStore((s) => s.status);
-  const openAuth = useAccountStore((s) => s.openAuth);
   const [data, setData] = useState<OfficerCentreData | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,12 +111,7 @@ export function OfficerCentrePage({ stateSlug }: { stateSlug: string }) {
 
   if (status === "signed_out") {
     return (
-      <PartnerCard className="mx-auto max-w-md text-center">
-        <p className="text-sm text-[#4D4942]">Sign in as the collection officer for {stateName(stateSlug)}.</p>
-        <button type="button" onClick={() => openAuth()} className="mt-5 h-11 rounded-full bg-[#111111] px-6 text-xs font-semibold text-white">
-          Sign in
-        </button>
-      </PartnerCard>
+      <BusinessAuthCard businessType="collection officer" />
     );
   }
 

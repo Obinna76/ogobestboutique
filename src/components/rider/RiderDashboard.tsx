@@ -28,6 +28,7 @@ import { RiderHome, type RiderTab } from "@/components/rider/RiderHome";
 import { RIDER_SECTION_TITLES, riderSectionHref, type RiderSectionKey } from "@/components/rider/rider-sections";
 import type { Rider } from "@/types/store";
 import { ChevronRight } from "lucide-react";
+import { BusinessAuthCard } from "@/components/partner/BusinessAuthCard";
 
 /** Which screen of the rider workspace to show. */
 export type RiderView =
@@ -40,7 +41,6 @@ type GateState = "checking" | "rider" | "applicant" | "signed_out";
 
 /** The rider's workspace: buckets and single deliveries, with a bucket page and a delivery page under it. */
 export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }) {
-  const openAuth = useAccountStore((s) => s.openAuth);
   const profileName = useAccountStore((s) => s.profile?.name ?? "");
   const [application, setApplication] = useState<Rider | null>(null);
   const [gate, setGate] = useState<GateState>(() => (isFirebaseClientConfigured() ? "checking" : "signed_out"));
@@ -196,21 +196,14 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
   }
 
   if (gate !== "rider") {
+    if (gate === "signed_out") return <BusinessAuthCard businessType="rider" />;
     return (
       <PartnerCard className="mx-auto max-w-md p-8 text-center">
         <h1 className="font-sans text-xl font-bold text-[#111111]">Rider deliveries</h1>
         <p className="mt-2 text-sm text-[#6E6A63]">
           {"Sign in to apply to ride, or to see your deliveries if you are a rider."}
         </p>
-        {gate === "signed_out" ? (
-          <button
-            type="button"
-            onClick={() => openAuth()}
-            className="mt-6 h-11 rounded-full bg-[#111111] px-6 text-xs font-semibold text-white"
-          >
-            Sign in
-          </button>
-        ) : (
+        {(
           <button
             type="button"
             onClick={() => isFirebaseClientConfigured() && signOut(getClientAuth())}

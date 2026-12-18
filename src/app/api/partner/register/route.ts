@@ -10,7 +10,8 @@ export async function POST(request: Request) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
 
-  if (name.length < 2) return NextResponse.json({ error: "Enter your full name." }, { status: 400 });
+  // The name is set later, in the business account details. Only a name sent here is kept.
+  if (name && name.length < 2) return NextResponse.json({ error: "Enter a valid name." }, { status: 400 });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
   }
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const uid = await createPartnerAccount({ name, email, password });
+    const uid = await createPartnerAccount({ name: name || undefined, email, password });
     return NextResponse.json({ uid }, { status: 201 });
   } catch (error) {
     const code = (error as { code?: string }).code;
