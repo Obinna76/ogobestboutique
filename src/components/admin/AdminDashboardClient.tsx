@@ -269,7 +269,7 @@ export function AdminDashboardClient() {
   ];
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between p-5">
+    <div className="flex min-h-full flex-col justify-between p-5">
       <div>
         {/* Brand Header */}
         <div className="flex items-center justify-between">
@@ -411,15 +411,16 @@ export function AdminDashboardClient() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F7F5F2] p-0 sm:p-4 lg:p-6">
+    <div className="flex h-dvh flex-col bg-[#F7F5F2] p-0 sm:p-4 lg:p-6">
       {syncError && (
-        <div role="alert" className="mx-auto mb-3 max-w-[1440px] rounded-xl bg-red-50 px-4 py-2.5 text-xs text-red-700">
+        <div role="alert" className="mx-auto mb-3 w-full max-w-[1440px] shrink-0 rounded-xl bg-red-50 px-4 py-2.5 text-xs text-red-700">
           {syncError}
         </div>
       )}
-      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-[1440px] overflow-hidden bg-surface shadow-xs sm:rounded-3xl sm:border sm:border-[#ECE8E1]">
+      {/* One screen: the sidebar and the page content each scroll on their own. */}
+      <div className="mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 overflow-hidden bg-surface shadow-xs sm:rounded-3xl sm:border sm:border-[#ECE8E1]">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-[#ECE8E1] bg-[#F7F5F2]/65 lg:block">
+        <aside className="hidden w-64 shrink-0 overflow-y-auto overscroll-contain border-r border-[#ECE8E1] bg-[#F7F5F2]/65 [scrollbar-width:thin] lg:block">
           {sidebarContent}
         </aside>
 
@@ -430,7 +431,7 @@ export function AdminDashboardClient() {
               className="fixed inset-0 bg-black/40"
               onClick={() => setMobileNavOpen(false)}
             />
-            <aside className="relative z-10 h-full w-64 bg-[#F7F5F2] shadow-xl">
+            <aside className="relative z-10 h-full w-64 overflow-y-auto overscroll-contain bg-[#F7F5F2] [scrollbar-width:thin] shadow-xl">
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
@@ -445,9 +446,9 @@ export function AdminDashboardClient() {
         )}
 
         {/* Main Panel */}
-        <div className="flex min-w-0 flex-1 flex-col bg-surface">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface">
           {/* Top Greeting Bar */}
-          <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#ECE8E1] px-5 py-5 sm:px-8">
+          <header className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-[#ECE8E1] px-5 py-5 sm:px-8">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -499,7 +500,7 @@ export function AdminDashboardClient() {
           </header>
 
           {/* Active Tab Content */}
-          <div className="min-w-0 flex-1 p-4 sm:p-8">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin] sm:p-8">
             {activeTab === "overview" && (
               <AdminOverview
                 products={products}
