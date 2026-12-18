@@ -1,5 +1,5 @@
 import { getClientAuth } from "@/lib/firebase/client";
-import type { Product, Seller, SellerDeliveryStatus, SellerStatus } from "@/types/store";
+import type { PayoutBankAccount, Product, Seller, SellerDeliveryStatus, SellerStatus } from "@/types/store";
 import type { SellerOrderView } from "@/lib/sellers/seller-orders";
 import type { SellerApplicationInput, SellerProfileInput } from "@/lib/sellers/schema";
 
@@ -42,6 +42,24 @@ export async function submitSellerApplication(input: SellerApplicationInput): Pr
 export async function fetchBankOptions(): Promise<PaystackBankOption[]> {
   const data = await authedFetch<{ banks: PaystackBankOption[] }>("/api/sellers/banks");
   return data.banks;
+}
+
+/** Saves a seller's or rider's payout account. The server checks the name with Paystack again. */
+export async function savePayoutBank(bankCode: string, accountNumber: string): Promise<PayoutBankAccount> {
+  const data = await authedFetch<{ bank: PayoutBankAccount }>("/api/partner/bank", {
+    method: "PUT",
+    body: JSON.stringify({ bankCode, accountNumber }),
+  });
+  return data.bank;
+}
+
+/** Paystack's name for a bank account. Shown to the user for checking; never saved from the browser. */
+export async function resolvePayoutAccount(bankCode: string, accountNumber: string): Promise<string> {
+  const data = await authedFetch<{ accountName: string }>("/api/banks/resolve", {
+    method: "POST",
+    body: JSON.stringify({ bankCode, accountNumber }),
+  });
+  return data.accountName;
 }
 
 export async function updateMySeller(input: SellerProfileInput): Promise<Seller> {

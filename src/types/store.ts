@@ -128,6 +128,8 @@ export interface Rider {
   state?: string;
   vehicleType?: "bike" | "car" | "van" | "bus";
   plateNumber?: string;
+  /** Payout account, added after registration. */
+  bank?: PayoutBankAccount;
   /** Riders saved before applications existed have no status and count as approved. */
   status?: RiderStatus;
   createdAt?: string;
@@ -350,6 +352,15 @@ export interface SellerBankAccount {
   accountName: string;
 }
 
+/** A verified payout account for a seller or rider. Older records may not have the Paystack fields yet. */
+export interface PayoutBankAccount extends SellerBankAccount {
+  /** Paystack transfer recipient, used for every payout to this account. */
+  recipientCode?: string;
+  verifiedAt?: string;
+  /** When this account was last set or changed. Payouts wait 24 hours after it. */
+  changedAt?: string;
+}
+
 export interface Seller {
   /** Live selfie taken at application (private frames). */
   selfie?: SelfieRecord;
@@ -366,7 +377,7 @@ export interface Seller {
   phone?: string;
   /** WhatsApp number the seller can be reached on for collection. Set at registration. */
   whatsappNumber?: string;
-  bank: SellerBankAccount;
+  bank: PayoutBankAccount;
   shopFrontImage: ProductImage;
   status: SellerStatus;
   /** Commission the platform keeps from each sale, as a percentage. */

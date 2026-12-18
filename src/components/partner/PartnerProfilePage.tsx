@@ -9,7 +9,8 @@ import { fetchMySeller, updateMySeller } from "@/lib/sellers/client";
 import { fetchMyOfficer, updateMyOfficer } from "@/lib/officers/client";
 import { RIDER_VEHICLES } from "@/lib/riders/schema";
 import { stateName } from "@/lib/constants/nigeria-states";
-import type { CollectionOfficer, Rider, Seller } from "@/types/store";
+import type { CollectionOfficer, PayoutBankAccount, Rider, Seller } from "@/types/store";
+import { PayoutAccountCard, PayoutAccountPrompt } from "@/components/partner/PayoutAccountCard";
 import { ErrorLine, NoticeLine, PartnerCard, PartnerHeader, StatusBadge, inputClass, labelClass } from "@/components/partner/ui";
 
 export type PartnerRole = "rider" | "seller" | "collection";
@@ -86,11 +87,8 @@ function describe(role: PartnerRole, record: WorkerRecord): Described {
       ],
       locked: [
         { label: "Delivery state", value: s.state ? stateName(s.state) : undefined },
-        { label: "Bank", value: s.bank?.bankName },
-        { label: "Account number", value: s.bank?.accountNumber ? `•••• ${s.bank.accountNumber.slice(-4)}` : undefined },
-        { label: "Account name", value: s.bank?.accountName },
       ],
-      lockNote: "Bank details and business state are verified by the store. Contact the store to change them.",
+      lockNote: "Your business state is set by the store. Contact the store to change it.",
     };
   }
   const o = record as CollectionOfficer;
@@ -194,6 +192,10 @@ export function PartnerProfilePage({ role }: { role: PartnerRole }) {
 
   const described = describe(role, record);
   const original = described.values;
+
+  function onBankSaved(bank: PayoutBankAccount) {
+    setRecord((prev) => (prev ? ({ ...prev, bank } as WorkerRecord) : prev));
+  }
   const changed = Object.keys(original).some((k) => (values[k] ?? "") !== (original[k] ?? ""));
 
   async function handleSave(event: FormEvent) {
@@ -223,6 +225,13 @@ export function PartnerProfilePage({ role }: { role: PartnerRole }) {
 
       <ErrorLine message={error} />
       <NoticeLine message={notice} />
+
+      {(role === "seller" || role === "rider") && (
+        <>
+          <PayoutAccountPrompt bank={(record as Rider | Seller).bank} onSaved={onBankSaved} />
+          <PayoutAccountCard bank={(record as Rider | Seller).bank} onSaved={onBankSaved} />
+        </>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <form onSubmit={handleSave} className="space-y-5 lg:col-span-2">

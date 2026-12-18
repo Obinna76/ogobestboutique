@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { PayoutAccountPrompt } from "@/components/partner/PayoutAccountCard";
 import { useEffect, useState } from "react";
 import { AdminProductsPanel } from "@/components/admin/AdminProductsPanel";
 import {
@@ -31,6 +33,13 @@ export function SellerDashboard() {
   const openAuth = useAccountStore((s) => s.openAuth);
   const isPartner = useAccountStore((s) => s.isPartner);
   const [seller, setSeller] = useState<Seller | null>(null);
+  const router = useRouter();
+
+  /** After registration the seller lands on Settings, where the payout account lives. */
+  function handleSellerApplied(created: Seller) {
+    setSeller(created);
+    router.push("/business/profile/seller");
+  }
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>("overview");
   const [orders, setOrders] = useState<SellerOrderView[]>([]);
@@ -122,7 +131,7 @@ export function SellerDashboard() {
           <p className="text-sm text-[#4D4942]">
             Fill in your business details and bank account. Admin approves each seller before you can post products.
           </p>
-          <SellerApplyForm onSubmitted={setSeller} />
+          <SellerApplyForm onSubmitted={handleSellerApplied} />
         </div>
       </Shell>
     );
@@ -136,6 +145,10 @@ export function SellerDashboard() {
 
   return (
     <Shell>
+      <PayoutAccountPrompt
+        bank={seller.bank}
+        onSaved={(bank) => setSeller((prev) => (prev ? { ...prev, bank } : prev))}
+      />
       <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <DashNav ariaLabel="Seller sections" items={navItems} active={tab} onSelect={setTab} />

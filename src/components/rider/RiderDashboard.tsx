@@ -21,6 +21,8 @@ import {
   type RiderPackage,
 } from "@/components/rider/rider-model";
 import { fetchMyRider } from "@/lib/riders/client";
+import { useRouter } from "next/navigation";
+import { PayoutAccountPrompt } from "@/components/partner/PayoutAccountCard";
 import { EmptyState, ErrorLine, NoticeLine, PartnerCard, PartnerHeader, Section, StatTile } from "@/components/partner/ui";
 import { RiderHome, type RiderTab } from "@/components/rider/RiderHome";
 import { RIDER_SECTION_TITLES, riderSectionHref, type RiderSectionKey } from "@/components/rider/rider-sections";
@@ -47,6 +49,22 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<RiderTab>("home");
+  const [riderRecord, setRiderRecord] = useState<Rider | null>(null);
+  const router = useRouter();
+
+  // The approved rider's record, for the payout-account pop-up.
+  useEffect(() => {
+    if (gate !== "rider") return;
+    let active = true;
+    fetchMyRider()
+      .then((rider) => {
+        if (active) setRiderRecord(rider);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [gate]);
 
   useEffect(() => {
     if (!isFirebaseClientConfigured()) return;
@@ -153,7 +171,15 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
 
   if (gate === "applicant") {
     if (!application) {
-      return <RiderApplyForm onSubmitted={(rider) => setApplication(rider)} />;
+      return (
+        <RiderApplyForm
+          onSubmitted={(rider) => {
+            setApplication(rider);
+            // After registration the rider lands on Settings, where the payout account lives.
+            router.push("/business/profile/rider");
+          }}
+        />
+      );
     }
     const message =
       application.status === "rejected"
@@ -199,6 +225,12 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
 
   const shell = (children: ReactNode) => (
     <div className="space-y-6">
+      {riderRecord && (
+        <PayoutAccountPrompt
+          bank={riderRecord.bank}
+          onSaved={(bank) => setRiderRecord((prev) => (prev ? { ...prev, bank } : prev))}
+        />
+      )}
       <ErrorLine message={error} />
       <NoticeLine message={notice} />
       {children}

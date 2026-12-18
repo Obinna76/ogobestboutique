@@ -11,6 +11,7 @@ import { aboutYouPartError, EMPTY_ABOUT_YOU } from "@/lib/registration/about-you
 import { useAccountStore } from "@/lib/store/account-store";
 import { AboutYouFields, type AboutYouDraft } from "@/components/ui/AboutYouFields";
 import { Stepper, StepNav } from "@/components/ui/Stepper";
+import { BankAccountFields } from "@/components/partner/BankAccountFields";
 import { LiveSelfie } from "@/components/ui/LiveSelfie";
 import type { SelfieSubmit } from "@/lib/business/selfie-schema";
 import { ErrorLine, PartnerCard, inputClass, labelClass } from "@/components/partner/ui";
@@ -38,6 +39,8 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
   const [accountNumber, setAccountNumber] = useState("");
   const [banks, setBanks] = useState<PaystackBankOption[]>([]);
   const [bankLoadError, setBankLoadError] = useState<string | null>(null);
+  // The account holder's name as Paystack returned it. Null until the account is checked.
+  const [verifiedName, setVerifiedName] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [selfie, setSelfie] = useState<SelfieSubmit | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +77,8 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
     if (index === 5) return selfie ? null : "Take your live selfie to continue.";
     if (index === 4) {
       const bank = sellerApplicationSchema.pick({ bankCode: true, accountNumber: true }).safeParse({ bankCode, accountNumber });
-      return bank.success ? null : (bank.error.issues[0]?.message ?? "Check your bank details.");
+      if (!bank.success) return bank.error.issues[0]?.message ?? "Check your bank details.";
+      return verifiedName ? null : "Wait for your account name to appear, or correct the bank and account number.";
     }
     return agreed ? null : "Please read and tick that you agree to the Seller Agreement.";
   }
@@ -182,30 +186,18 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
 
         {step === 4 && (
           <div className="space-y-5">
-            <label className={labelClass}>
-              Bank
-              <select className={inputClass} value={bankCode} onChange={(e) => setBankCode(e.target.value)} disabled={banks.length === 0}>
-                <option value="">{banks.length === 0 ? "Loading banks…" : "Choose your bank"}</option>
-                {banks.map((bank, index) => (
-                  <option key={`${bank.code}-${index}`} value={bank.code}>
-                    {bank.name}
-                  </option>
-                ))}
-              </select>
-              {bankLoadError && <span className="mt-1 block text-xs text-red-700">{bankLoadError}</span>}
-            </label>
-            <label className={labelClass}>
-              Account number
-              <input
-                className={inputClass}
-                inputMode="numeric"
-                maxLength={10}
-                placeholder="10 digits"
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ""))}
-              />
-            </label>
-            <p className="text-[11px] text-[#6E6A63]">We check the account name with your bank before saving. Payouts go to this account.</p>
+            <BankAccountFields
+              banks={banks}
+              bankLoadError={bankLoadError}
+              bankCode={bankCode}
+              accountNumber={accountNumber}
+              onBankCodeChange={setBankCode}
+              onAccountNumberChange={setAccountNumber}
+              onVerified={setVerifiedName}
+            />
+            <p className="text-[11px] text-[#6E6A63]">
+              The account name comes from your bank, so it cannot be typed. Payouts go to this account. You can change it later in Settings.
+            </p>
           </div>
         )}
 

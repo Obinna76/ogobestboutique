@@ -95,6 +95,61 @@ export interface ResolvedBankAccount {
   accountNumber: string;
 }
 
+/** Creates a transfer recipient for a verified Nigerian account. Returns Paystack's recipient code. */
+export async function createTransferRecipient(input: {
+  accountName: string;
+  accountNumber: string;
+  bankCode: string;
+}): Promise<string> {
+  const data = await paystackFetch<{ recipient_code: string }>("/transferrecipient", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "nuban",
+      name: input.accountName,
+      account_number: input.accountNumber,
+      bank_code: input.bankCode,
+      currency: "NGN",
+    }),
+  });
+  return data.recipient_code;
+}
+
+export interface InitiatedTransfer {
+  transferCode: string;
+  status: string;
+}
+
+/**
+ * Starts a payout from the store's Paystack balance. Amount is in kobo. The reference must be unique,
+ * so Paystack refuses a second transfer with the same reference. The final result comes by webhook.
+ */
+export async function initiateTransfer(input: {
+  amountKobo: number;
+  recipientCode: string;
+  reference: string;
+  reason: string;
+}): Promise<InitiatedTransfer> {
+  const data = await paystackFetch<{ transfer_code: string; status: string }>("/transfer", {
+    method: "POST",
+    body: JSON.stringify({
+      source: "balance",
+      amount: input.amountKobo,
+      recipient: input.recipientCode,
+      reference: input.reference,
+      reason: input.reason,
+    }),
+  });
+  return { transferCode: data.transfer_code, status: data.status };
+}
+
+/** Asks Paystack for the current status of a transfer by our reference. */
+export async function verifyTransfer(reference: string): Promise<{ status: string; reference: string; amount: number }> {
+  const data = await paystackFetch<{ status: string; reference: string; amount: number }>(
+    `/transfer/verify/${encodeURIComponent(reference)}`,
+  );
+  return { status: data.status, reference: data.reference, amount: data.amount };
+}
+
 /** Asks Paystack whether an account exists and returns the holder's name. */
 export async function resolveBankAccount(accountNumber: string, bankCode: string): Promise<ResolvedBankAccount> {
   const params = new URLSearchParams({ account_number: accountNumber, bank_code: bankCode });
