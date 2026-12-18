@@ -3,9 +3,23 @@ import Link from "next/link";
 import { PartnerCard, PartnerHeader } from "@/components/partner/ui";
 import { HubRedirect } from "@/components/partner/HubRedirect";
 
+const BUSINESS_DESCRIPTION = "Workspaces for OgoBest riders, sellers and collection officers.";
+
 export const metadata: Metadata = {
   title: "OgoBest Business",
-  description: "Workspaces for OgoBest riders, sellers and collection officers.",
+  description: BUSINESS_DESCRIPTION,
+  openGraph: {
+    title: "OgoBest Business",
+    description: BUSINESS_DESCRIPTION,
+    url: "/business",
+    images: [{ url: "/images/ogobestbusiness.jpg", width: 1672, height: 941, type: "image/jpeg", alt: "OgoBest Business" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "OgoBest Business",
+    description: BUSINESS_DESCRIPTION,
+    images: ["/images/ogobestbusiness.jpg"],
+  },
 };
 
 const WORKSPACES = [
