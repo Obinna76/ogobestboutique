@@ -143,7 +143,7 @@ export function PartnerShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-40 border-b border-[#ECE8E1] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href="/business" className="font-sans text-sm font-extrabold tracking-tight">
+            <Link href="/business" className="truncate font-sans text-sm font-extrabold tracking-tight whitespace-nowrap">
               OgoBest <span className="font-medium text-[#6E6A63]">Business</span>
             </Link>
             {role && (
@@ -153,7 +153,7 @@ export function PartnerShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {role && <InstallAppButton appName={APP_LABEL[role]} />}
             {status === "signed_in" ? (
               <div ref={menuRef} className="relative">
@@ -162,7 +162,7 @@ export function PartnerShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setOpen((v) => !v)}
                   aria-label="Your profile"
                   aria-expanded={open}
-                  className="flex h-10 w-10 items-center justify-center rounded-full bg-[#111111] text-white transition hover:bg-[#2A2A2A]"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111111] text-white transition hover:bg-[#2A2A2A]"
                 >
                   {profile ? (
                     <span className="text-xs font-bold">{initialsOf(profile.name)}</span>
@@ -221,7 +221,7 @@ export function PartnerShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => openAuth("login")}
-                className="h-10 rounded-full bg-[#111111] px-5 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
+                className="h-9 shrink-0 whitespace-nowrap rounded-full bg-[#111111] px-4 text-xs font-semibold text-white transition hover:bg-[#2A2A2A]"
               >
                 Sign in
               </button>
