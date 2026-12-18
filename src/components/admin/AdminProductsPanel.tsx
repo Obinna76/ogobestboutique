@@ -7,6 +7,8 @@ import { fetchAdminSellers } from "@/lib/sellers/client";
 import { CATEGORIES } from "@/lib/constants/store";
 import { getProductTotalStock } from "@/lib/utils/catalog";
 import { MAX_PRODUCT_IMAGES, uploadProductImages, type UploadPurpose } from "@/lib/cloudinary/upload";
+import { nextRandomStock } from "@/lib/products/random-stock";
+import { detectClothColor } from "@/lib/products/detect-color";
 import { formatNaira, nairaToKobo } from "@/lib/utils/currency";
 import type {
   CategorySlug,
@@ -116,6 +118,10 @@ function uniqueValues(values: string[]): string[] {
   return out;
 }
 
+function comboKey(size: string, color: string): string {
+  return `${size.trim().toLowerCase()}|${color.trim().toLowerCase()}`;
+}
+
 /** Preset colours plus any colour the product already uses. */
 function buildColorOptions(existing: ProductVariant[]): ColorOption[] {
   const options = [...COLOR_PRESETS];
@@ -162,7 +168,7 @@ function blankVariantDraft(): VariantDraft {
     size: "M",
     color: "Cream",
     colorHex: "#EFEAE1",
-    stock: "5",
+    stock: "0",
     priceOverrideNaira: "",
   };
 }
@@ -234,6 +240,13 @@ export function AdminProductsPanel({
   const [newFiles, setNewFiles] = useState<File[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Set when the colours were picked from a photo, not by the poster. Cleared when the poster taps a colour.
+  const [autoPicked, setAutoPicked] = useState(false);
+  // Latest picks, read by the async colour detection so it never overwrites a choice made meanwhile.
+  const picksRef = useRef({ sizes: [] as string[], colors: [] as string[] });
+  useEffect(() => {
+    picksRef.current = { sizes: selectedSizes, colors: selectedColors };
+  }, [selectedSizes, selectedColors]);
   const formRef = useRef<HTMLFormElement>(null);
   const [sellerNames, setSellerNames] = useState<Record<string, string>>({});
 
@@ -288,6 +301,7 @@ export function AdminProductsPanel({
     setKeptImages([]);
     setNewFiles([]);
     setSaveError(null);
+    setAutoPicked(false);
     setFormState({ mode: "add" });
   }
 
@@ -306,6 +320,7 @@ export function AdminProductsPanel({
     setKeptImages(product.images);
     setNewFiles([]);
     setSaveError(null);
+    setAutoPicked(false);
     setFormState({ mode: "edit", product });
   }
 
@@ -320,6 +335,11 @@ export function AdminProductsPanel({
     colors: string[],
     options: ColorOption[] = colorOptions,
   ) {
+    // New rows get a random starting stock (3 to 10). It is drawn here, in the handler, not inside the state update.
+    const drawn = new Map<string, number>();
+    for (const size of sizes) {
+      for (const color of colors) drawn.set(comboKey(size, color), nextRandomStock());
+    }
     setVariants((prev) => {
       const next: VariantDraft[] = [];
       for (const size of sizes) {
@@ -337,7 +357,7 @@ export function AdminProductsPanel({
             size,
             color,
             colorHex: option?.colorHex ?? "#C9A88E",
-            stock: "0",
+            stock: String(drawn.get(comboKey(size, color)) ?? 0),
           });
         }
       }
@@ -358,6 +378,7 @@ export function AdminProductsPanel({
       ? selectedColors.filter((c) => !sameText(c, color))
       : [...selectedColors, color];
     setSelectedColors(next);
+    setAutoPicked(false);
     syncVariants(selectedSizes, next);
   }
 
@@ -384,6 +405,34 @@ export function AdminProductsPanel({
       syncVariants(selectedSizes, next, options);
     }
     setCustomColor((prev) => ({ ...prev, name: "" }));
+  }
+
+  /**
+   * Picks colours from the cloth in newly added photos, only when the poster has chosen no colour.
+   * Each colour gets the first photo it was read from.
+   */
+  async function autoPickColors(files: File[], firstIndex: number) {
+    if (picksRef.current.colors.length > 0) return;
+    const found: { name: string; imageIndex: number }[] = [];
+    for (let i = 0; i < files.length; i += 1) {
+      const option = await detectClothColor(files[i], colorOptions);
+      if (!option) continue;
+      if (!found.some((f) => sameText(f.name, option.name))) {
+        found.push({ name: option.name, imageIndex: firstIndex + i });
+      }
+    }
+    // The poster may have chosen colours while the photos were being read.
+    if (found.length === 0 || picksRef.current.colors.length > 0) return;
+    const colors = found.map((f) => f.name);
+    setSelectedColors(colors);
+    syncVariants(picksRef.current.sizes, colors);
+    setVariants((prev) =>
+      prev.map((v) => {
+        const hit = found.find((f) => sameText(f.name, v.color));
+        return hit ? { ...v, imageIndex: hit.imageIndex } : v;
+      }),
+    );
+    setAutoPicked(true);
   }
 
   /** One photo per colour: applied to every size row of that colour. */
@@ -417,8 +466,16 @@ export function AdminProductsPanel({
       setSaveError("Compare-at price must be higher than the price.");
       return;
     }
+    if (selectedColors.length === 0) {
+      setSaveError(
+        keptImages.length + newFiles.length === 0
+          ? "Add a photo so we can pick the colour, or choose a colour yourself."
+          : "We could not read a colour from your photo. Choose one yourself.",
+      );
+      return;
+    }
     if (variants.length === 0) {
-      setSaveError("Add at least one size and colour variant.");
+      setSaveError("Choose at least one size.");
       return;
     }
     if (keptImages.length + newFiles.length > MAX_PRODUCT_IMAGES) {
@@ -787,9 +844,13 @@ export function AdminProductsPanel({
                   className="sr-only"
                   onChange={(e) => {
                     const picked = Array.from(e.target.files ?? []);
-                    const room = MAX_PRODUCT_IMAGES - keptImages.length;
-                    setNewFiles((prev) => [...prev, ...picked].slice(0, Math.max(0, room)));
+                    const offset = keptImages.length + newFiles.length;
+                    const accepted = picked.slice(0, Math.max(0, MAX_PRODUCT_IMAGES - offset));
+                    setNewFiles((prev) =>
+                      [...prev, ...accepted].slice(0, Math.max(0, MAX_PRODUCT_IMAGES - keptImages.length)),
+                    );
                     e.target.value = "";
+                    if (accepted.length > 0) void autoPickColors(accepted, offset);
                   }}
                 />
               </label>
@@ -858,6 +919,12 @@ export function AdminProductsPanel({
                   </p>
                 )}
               </div>
+
+              {autoPicked && selectedColors.length > 0 && (
+                <p className="mt-3 text-[11px] font-semibold text-amber-700">
+                  Colour picked from your photo. Tap a colour to change it.
+                </p>
+              )}
 
               <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-[#ECE8E1] pt-3">
                 <div className="min-w-[10rem] flex-1">
