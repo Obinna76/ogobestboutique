@@ -1,6 +1,7 @@
 import "server-only";
 import { TRACKING_STAGE_LABELS } from "@/lib/constants/store";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { notifyOrderPaid } from "@/lib/notifications/events";
 import type { Order, Product, ProductVariant, TrackingEvent } from "@/types/store";
 
 function requireDb() {
@@ -22,7 +23,7 @@ export async function getOrder(orderId: string): Promise<Order | null> {
 export async function markOrderPaid(orderId: string, reference: string): Promise<Order> {
   const db = requireDb();
   const ref = db.collection("orders").doc(orderId);
-  return db.runTransaction(async (tx) => {
+  const paid = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new Error("Order not found.");
     const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
@@ -49,6 +50,9 @@ export async function markOrderPaid(orderId: string, reference: string): Promise
     tx.set(ref, data);
     return next;
   });
+  // Emails are sent once per order (deduplicated), and never block or fail the payment.
+  await notifyOrderPaid(paid).catch(() => undefined);
+  return paid;
 }
 
 /**

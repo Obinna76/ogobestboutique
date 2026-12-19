@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { notifyPayout } from "@/lib/notifications/events";
 import { initiateTransfer, verifyTransfer } from "@/lib/paystack/client";
 import { sellerPayoutKobo, splitDeliveryFee } from "@/lib/payouts/fees";
 import {
@@ -174,10 +175,12 @@ async function setStatus(
 async function applyPaystackStatus(id: string, paystackStatus: string): Promise<PayoutStatus> {
   if (paystackStatus === "success") {
     await setStatus(id, "paid", null, { paidAt: new Date().toISOString() });
+    await notifyPayout(id, "paid").catch(() => undefined);
     return "paid";
   }
   if (paystackStatus === "failed" || paystackStatus === "reversed") {
     await setStatus(id, "failed", `Paystack reported ${paystackStatus}.`);
+    await notifyPayout(id, "failed").catch(() => undefined);
     return "failed";
   }
   if (paystackStatus === "otp") {
