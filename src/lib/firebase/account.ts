@@ -183,9 +183,23 @@ export async function signUpWithEmail(input: {
       createdAt: now,
       updatedAt: now,
     });
+    // Welcome email with the saved details. Runs in the background: a failure never blocks sign-up.
+    void sendWelcomeEmail(user);
     return user;
   } finally {
     registering = false;
+  }
+}
+
+async function sendWelcomeEmail(user: User): Promise<void> {
+  try {
+    const token = await user.getIdToken();
+    await fetch("/api/account/welcome", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    // Not critical: the account exists either way.
   }
 }
 

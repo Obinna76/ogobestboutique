@@ -4,6 +4,7 @@ import { resolveBankAccount } from "@/lib/paystack/client";
 import { createSellerApplication, getSellerById, updateSellerProfile } from "@/lib/sellers/sellers";
 import { sellerApplicationSchema, sellerProfileSchema } from "@/lib/sellers/schema";
 import { acceptSelfie } from "@/lib/business/selfie-server";
+import { notifyAdminNewApplication, notifyApplicationReceived } from "@/lib/notifications/events";
 import { getIntegrationReadiness } from "@/lib/utils/env";
 
 export const dynamic = "force-dynamic";
@@ -82,5 +83,7 @@ export async function POST(request: Request) {
     resolvedAccountName: accountName,
     selfie: accepted.selfie,
   });
+  await notifyAdminNewApplication("seller", seller);
+  await notifyApplicationReceived("seller", seller);
   return NextResponse.json({ seller }, { status: 201 });
 }

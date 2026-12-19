@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { metric } from "@vercel/functions";
 import { SelfieRequiredError } from "@/lib/business/selfie-server";
 import { z } from "zod";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
+import { notifyApplicationDecision, notifyRiderApproved } from "@/lib/notifications/events";
 import { setRiderStatus } from "@/lib/riders/riders";
 import { deleteRiderRecord } from "@/lib/admin/delete-workers";
 
@@ -33,9 +35,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ ri
   try {
     const rider = await setRiderStatus(riderId, parsed.data.status);
     if (!rider) return NextResponse.json({ error: "Rider not found." }, { status: 404 });
+    if (parsed.data.status === "approved") await notifyRiderApproved(rider);
+    else if (parsed.data.status === "rejected") await notifyApplicationDecision("rider", rider, false);
+    metric("riders.status_updated", 1, { outcome: "success", status: parsed.data.status });
     return NextResponse.json({ rider });
   } catch (error) {
     if (error instanceof SelfieRequiredError) return NextResponse.json({ error: error.message }, { status: 409 });
+    metric("riders.status_updated", 1, { outcome: "error", status: parsed.data.status });
     console.error("[rider-status]", error);
     return NextResponse.json({ error: "Could not update this rider." }, { status: 500 });
   }

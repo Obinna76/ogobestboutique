@@ -2,6 +2,7 @@ import "server-only";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { stateName } from "@/lib/constants/nigeria-states";
 import { applyStage } from "@/lib/tracking/apply-stage";
+import { notifyOrderStage } from "@/lib/notifications/events";
 import type { Order } from "@/types/store";
 
 export class PackageError extends Error {
@@ -53,4 +54,5 @@ export async function markPackageOutForDelivery(orderId: string, sellerId: strin
       updatedAt: next.updatedAt,
     });
   });
+  await notifyOrderStage(orderId, "out_for_delivery").catch(() => undefined);
 }

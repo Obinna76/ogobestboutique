@@ -4,6 +4,7 @@ import { z } from "zod";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { setOfficerStatus } from "@/lib/officers/officers";
 import { deleteOfficerRecord } from "@/lib/admin/delete-workers";
+import { notifyApplicationDecision } from "@/lib/notifications/events";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ of
   try {
     const officer = await setOfficerStatus(officerId, parsed.data.status);
     if (!officer) return NextResponse.json({ error: "Officer not found." }, { status: 404 });
+    await notifyApplicationDecision("officer", officer, parsed.data.status === "approved");
     return NextResponse.json({ officer });
   } catch (error) {
     if (error instanceof SelfieRequiredError) return NextResponse.json({ error: error.message }, { status: 409 });

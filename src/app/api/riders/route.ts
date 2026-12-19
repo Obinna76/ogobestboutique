@@ -3,6 +3,7 @@ import { verifyUserRequest } from "@/lib/firebase/require-user";
 import { createRiderApplication, getRiderById, updateRiderProfile } from "@/lib/riders/riders";
 import { riderApplicationSchema, riderProfileSchema } from "@/lib/riders/schema";
 import { acceptSelfie } from "@/lib/business/selfie-server";
+import { notifyAdminNewApplication, notifyApplicationReceived } from "@/lib/notifications/events";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,8 @@ export async function POST(request: Request) {
     const accepted = await acceptSelfie(check.uid, parsed.data.selfie);
     if (!accepted.ok) return NextResponse.json({ error: accepted.error }, { status: 400 });
     const rider = await createRiderApplication({ uid: check.uid, email: check.email, application: parsed.data, selfie: accepted.selfie });
+    await notifyAdminNewApplication("rider", rider);
+    await notifyApplicationReceived("rider", rider);
     return NextResponse.json({ rider }, { status: 201 });
   } catch (error) {
     console.error("[rider-apply]", error);

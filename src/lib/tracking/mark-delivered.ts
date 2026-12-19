@@ -1,6 +1,7 @@
 import "server-only";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { applyStage } from "@/lib/tracking/apply-stage";
+import { notifyOrderStage } from "@/lib/notifications/events";
 import { stateName } from "@/lib/constants/nigeria-states";
 import type { Order } from "@/types/store";
 
@@ -48,4 +49,5 @@ export async function markOrderDelivered(orderId: string, location?: string): Pr
       updatedAt: timestamp,
     });
   });
+  await notifyOrderStage(orderId, "delivered").catch(() => undefined);
 }

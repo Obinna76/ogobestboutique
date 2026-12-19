@@ -1,8 +1,22 @@
 import "server-only";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { stateName } from "@/lib/constants/nigeria-states";
 import { notifyOnce } from "@/lib/notifications/notify";
-import { orderPaidToCustomer, orderPaidToSeller, payoutFailed, payoutSent, type OrderEmailLine } from "@/lib/notifications/templates";
-import type { Order } from "@/types/store";
+import {
+  adminNewApplication,
+  applicationDecision,
+  applicationReceived,
+  orderPaidToCustomer,
+  orderPaidToSeller,
+  orderStageToCustomer,
+  welcomeCustomer,
+  payoutFailed,
+  payoutSent,
+  riderApproved,
+  type ApplicantRole,
+  type OrderEmailLine,
+} from "@/lib/notifications/templates";
+import type { Order, Rider } from "@/types/store";
 
 function linesFor(order: Order, sellerId?: string): OrderEmailLine[] {
   return order.items
@@ -57,4 +71,101 @@ export async function notifyPayout(payoutId: string, status: "paid" | "failed"):
   const name = payee.businessName || payee.name || "there";
   const input = { to: payee.email, name, amountKobo: payout.amountKobo, orderCode: payout.orderCode };
   await notifyOnce(`payout__${payoutId}__${status}`, () => (status === "paid" ? payoutSent(input) : payoutFailed(input)));
+}
+
+/** Notifies a rider once when an admin approves their application. */
+export async function notifyRiderApproved(rider: Pick<Rider, "id" | "email" | "name">): Promise<void> {
+  const email = rider.email.trim();
+  if (!email) return;
+  await notifyOnce(`rider_approved__${rider.id}`, () =>
+    riderApproved({ to: email, name: rider.name }),
+  );
+}
+
+/** Tells a seller, officer or rider once when an admin approves or rejects their application. */
+export async function notifyApplicationDecision(
+  role: ApplicantRole,
+  applicant: { id: string; email: string; name?: string; businessName?: string },
+  approved: boolean,
+): Promise<void> {
+  const email = applicant.email.trim();
+  if (!email) return;
+  const name = applicant.businessName || applicant.name || "";
+  await notifyOnce(`application__${role}__${applicant.id}__${approved ? "approved" : "rejected"}`, () =>
+    applicationDecision({ to: email, name, role, approved }),
+  );
+}
+
+/** Emails the admin inbox when someone applies. Skipped when ADMIN_NOTIFY_EMAIL is not set. */
+export async function notifyAdminNewApplication(
+  role: ApplicantRole,
+  applicant: { id: string; email: string; name?: string; businessName?: string },
+): Promise<void> {
+  const adminEmail = process.env.ADMIN_NOTIFY_EMAIL?.trim();
+  if (!adminEmail) return;
+  await notifyOnce(`admin_new_application__${role}__${applicant.id}`, () =>
+    adminNewApplication({
+      to: adminEmail,
+      role,
+      applicantName: applicant.businessName || applicant.name || "",
+      email: applicant.email,
+    }),
+  );
+}
+
+/** Tells the buyer when their order is out for delivery or delivered. One email per order per stage. */
+export async function notifyOrderStage(orderId: string, stage: "out_for_delivery" | "delivered"): Promise<void> {
+  const db = getAdminDb();
+  if (!db) return;
+  const snap = await db.collection("orders").doc(orderId).get();
+  if (!snap.exists) return;
+  const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
+  const email = order.customer.email?.trim();
+  if (!email) return;
+  await notifyOnce(`order_stage__${orderId}__${stage}`, () =>
+    orderStageToCustomer({ to: email, orderCode: order.orderCode, stage, totalKobo: order.totalKobo }),
+  );
+}
+
+/** Sends the welcome email with the details the customer saved. Reads the profile from the server, never from the request. */
+export async function notifyCustomerWelcome(uid: string, fallbackEmail: string): Promise<void> {
+  const db = getAdminDb();
+  if (!db) return;
+  const snap = await db.collection("users").doc(uid).get();
+  const profile = (snap.data() ?? {}) as Partial<{
+    name: string;
+    email: string;
+    phone: string;
+    whatsapp: string;
+    state: string;
+    address: string;
+    nearestBusStop: string;
+  }>;
+  const email = (profile.email || fallbackEmail).trim();
+  if (!email) return;
+  await notifyOnce(`welcome__${uid}`, () =>
+    welcomeCustomer({
+      to: email,
+      name: profile.name ?? "",
+      email,
+      phone: profile.phone ?? "",
+      whatsapp: profile.whatsapp ?? "",
+      state: stateName(profile.state),
+      address: profile.address ?? "",
+      nearestBusStop: profile.nearestBusStop ?? "",
+    }),
+  );
+}
+
+/** Confirms to a seller, rider or officer that their application is under review. Sent once per applicant. */
+export async function notifyApplicationReceived(
+  role: ApplicantRole,
+  applicant: { id: string; email: string; name?: string; businessName?: string },
+): Promise<void> {
+  const email = applicant.email.trim();
+  if (!email) return;
+  const name = applicant.businessName || applicant.name || "";
+  await notifyOnce(`application_received__${role}__${applicant.id}`, () =>
+    applicationReceived({ to: email, name, role }),
+  );
 }

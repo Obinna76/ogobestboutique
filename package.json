@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test:email": "node --conditions=react-server --import=tsx scripts/test-email.ts",
     "seed:products": "tsx --env-file=.env scripts/seed-products.ts"
   },
   "engines": {
@@ -15,6 +16,7 @@
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.4.0",
+    "@vercel/functions": "^3.13.0",
     "cloudinary": "^2.12.0",
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",

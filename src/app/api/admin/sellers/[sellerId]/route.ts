@@ -4,6 +4,7 @@ import { z } from "zod";
 import { verifyAdminRequest } from "@/lib/firebase/require-admin";
 import { setSellerStatus } from "@/lib/sellers/sellers";
 import { deleteSellerRecord } from "@/lib/admin/delete-workers";
+import { notifyApplicationDecision } from "@/lib/notifications/events";
 
 export const dynamic = "force-dynamic";
 
@@ -55,5 +56,8 @@ export async function PATCH(
     throw error;
   }
   if (!seller) return NextResponse.json({ error: "Seller not found." }, { status: 404 });
+  if (parsed.data.status === "approved" || parsed.data.status === "rejected") {
+    await notifyApplicationDecision("seller", seller, parsed.data.status === "approved");
+  }
   return NextResponse.json({ seller });
 }
