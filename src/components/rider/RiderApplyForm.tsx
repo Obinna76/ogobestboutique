@@ -14,7 +14,7 @@ import type { SelfieSubmit } from "@/lib/business/selfie-schema";
 import { ErrorLine, PartnerCard, inputClass, labelClass } from "@/components/partner/ui";
 import type { Rider } from "@/types/store";
 
-const STEPS = [{ title: "Name" }, { title: "Contact" }, { title: "Riding" }, { title: "Plate" }, { title: "Selfie" }, { title: "Review" }];
+const STEPS = [{ title: "Contact" }, { title: "Riding" }, { title: "Plate" }, { title: "Selfie" }, { title: "Review" }];
 
 /** Rider application in short steps, each with only a few fields. The store reviews it before the rider can take deliveries. */
 export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) => void }) {
@@ -31,14 +31,13 @@ export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) =>
   const aboutValues = { ...about, email: about.email || accountEmail };
 
   function checkStep(index: number): string | null {
-    if (index === 0) return aboutYouPartError(aboutValues, "identity");
-    if (index === 1) return aboutYouPartError(aboutValues, "contact");
-    if (index === 2) {
+    if (index === 0) return aboutYouPartError(aboutValues, "reach");
+    if (index === 1) {
       const check = riderApplicationSchema.pick({ state: true, vehicleType: true }).safeParse(riding);
       return check.success ? null : (check.error.issues[0]?.message ?? "Check your riding details.");
     }
-    if (index === 3) return null;
-    if (index === 4) return selfie ? null : "Take your live selfie to continue.";
+    if (index === 2) return null;
+    if (index === 3) return selfie ? null : "Take your live selfie to continue.";
     return confirmed ? null : "Please confirm your details are correct.";
   }
 
@@ -61,7 +60,6 @@ export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) =>
     if (!selfie) return setError("Take your live selfie to continue.");
     const parsed = riderApplicationSchema.safeParse({
       selfie,
-      name: aboutValues.name,
       phone: aboutValues.phone,
       whatsappNumber: aboutValues.whatsappNumber,
       state: riding.state,
@@ -92,10 +90,9 @@ export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) =>
       <PartnerCard className="space-y-6 sm:p-7">
         <Stepper steps={STEPS} current={step} />
         <form onSubmit={handleSubmit} className="space-y-6">
-          {step === 0 && <AboutYouFields value={aboutValues} onChange={setAbout} part="identity" />}
-          {step === 1 && <AboutYouFields value={aboutValues} onChange={setAbout} part="contact" emailLocked />}
+          {step === 0 && <AboutYouFields value={aboutValues} onChange={setAbout} part="reach" emailLocked />}
 
-          {step === 2 && (
+          {step === 1 && (
             <div className="space-y-5">
               <div>
                 <span className={labelClass}>State you ride in</span>
@@ -117,19 +114,18 @@ export function RiderApplyForm({ onSubmitted }: { onSubmitted: (rider: Rider) =>
             </div>
           )}
 
-          {step === 3 && (
+          {step === 2 && (
             <label className={labelClass}>
               Plate number (optional)
               <input className={inputClass} value={riding.plateNumber} onChange={(e) => setRiding({ ...riding, plateNumber: e.target.value })} />
             </label>
           )}
 
-          {step === 4 && <LiveSelfie onCaptured={setSelfie} />}
+          {step === 3 && <LiveSelfie onCaptured={setSelfie} />}
 
-          {step === 5 && (
+          {step === 4 && (
             <div className="space-y-5">
               <dl className="divide-y divide-[#ECE8E1] rounded-xl border border-[#ECE8E1] text-xs">
-                <ReviewRow label="Name" value={aboutValues.name} />
                 <ReviewRow label="Phone" value={aboutValues.phone} />
                 <ReviewRow label="WhatsApp" value={aboutValues.whatsappNumber} />
                 <ReviewRow label="Email" value={aboutValues.email} />

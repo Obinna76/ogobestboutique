@@ -35,7 +35,7 @@ export async function createRiderApplication(input: {
   const rider: Rider = {
     id: input.uid,
     email: input.email,
-    name: input.application.name,
+    name: "",
     whatsappNumber: input.application.whatsappNumber,
     state: input.application.state,
     vehicleType: input.application.vehicleType,
@@ -57,7 +57,6 @@ export async function updateRiderProfile(uid: string, input: RiderProfileInput):
   if (!snap.exists) return null;
   const now = new Date().toISOString();
   const changes = {
-    name: input.name,
     whatsappNumber: input.whatsappNumber,
     phone: input.phone,
     vehicleType: input.vehicleType,

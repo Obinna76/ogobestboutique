@@ -18,7 +18,6 @@ import { ErrorLine, PartnerCard, inputClass, labelClass } from "@/components/par
 import type { ProductImage, Seller } from "@/types/store";
 
 const STEPS = [
-  { title: "Name" },
   { title: "Contact" },
   { title: "Business" },
   { title: "Shop" },
@@ -63,19 +62,18 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
 
   /** Checks only the fields on the current step. */
   function checkStep(index: number): string | null {
-    if (index === 0) return aboutYouPartError(aboutValues, "identity");
-    if (index === 1) return aboutYouPartError(aboutValues, "contact");
-    if (index === 2) {
+    if (index === 0) return aboutYouPartError(aboutValues, "reach");
+    if (index === 1) {
       const check = sellerApplicationSchema.pick({ businessName: true, businessAddress: true }).safeParse(business);
       return check.success ? null : (check.error.issues[0]?.message ?? "Check your business details.");
     }
-    if (index === 3) {
+    if (index === 2) {
       if (!business.state) return "Choose the state your business is in.";
       if (!shopFile) return "Upload a photo of your shop front.";
       return null;
     }
-    if (index === 5) return selfie ? null : "Take your live selfie to continue.";
-    if (index === 4) {
+    if (index === 4) return selfie ? null : "Take your live selfie to continue.";
+    if (index === 3) {
       const bank = sellerApplicationSchema.pick({ bankCode: true, accountNumber: true }).safeParse({ bankCode, accountNumber });
       if (!bank.success) return bank.error.issues[0]?.message ?? "Check your bank details.";
       return verifiedName ? null : "Wait for your account name to appear, or correct the bank and account number.";
@@ -102,7 +100,6 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
     if (!shopFile || !selfie) return;
     const bankName = banks.find((b) => b.code === bankCode)?.name ?? "";
     const draft = {
-      ownerName: aboutValues.name,
       phone: aboutValues.phone,
       whatsappNumber: aboutValues.whatsappNumber,
       ...business,
@@ -139,10 +136,9 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
     <PartnerCard className="mx-auto max-w-md space-y-6 sm:p-7">
       <Stepper steps={STEPS} current={step} />
       <form onSubmit={handleSubmit} className="space-y-6">
-        {step === 0 && <AboutYouFields value={aboutValues} onChange={setAbout} part="identity" />}
-        {step === 1 && <AboutYouFields value={aboutValues} onChange={setAbout} part="contact" emailLocked />}
+        {step === 0 && <AboutYouFields value={aboutValues} onChange={setAbout} part="reach" emailLocked />}
 
-        {step === 2 && (
+        {step === 1 && (
           <div className="space-y-5">
             <label className={labelClass}>
               Business name
@@ -160,7 +156,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
           </div>
         )}
 
-        {step === 3 && (
+        {step === 2 && (
           <div className="space-y-5">
             <div>
               <span className={labelClass}>State your business is in</span>
@@ -184,7 +180,7 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
           </div>
         )}
 
-        {step === 4 && (
+        {step === 3 && (
           <div className="space-y-5">
             <BankAccountFields
               banks={banks}
@@ -201,9 +197,9 @@ export function SellerApplyForm({ onSubmitted }: { onSubmitted: (seller: Seller)
           </div>
         )}
 
-        {step === 5 && <LiveSelfie onCaptured={setSelfie} />}
+        {step === 4 && <LiveSelfie onCaptured={setSelfie} />}
 
-        {step === 6 && (
+        {step === 5 && (
           <div className="space-y-4">
             <p className={labelClass}>{SELLER_AGREEMENT_TITLE}</p>
             <div className="max-h-56 space-y-4 overflow-y-auto rounded-xl border border-[#DED9D0] bg-[#F7F5F2] p-4 text-xs leading-relaxed text-[#4D4942]">

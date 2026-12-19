@@ -51,20 +51,21 @@ function describe(role: PartnerRole, record: WorkerRecord): Described {
       status: r.status ?? "approved",
       email: r.email,
       values: {
-        name: r.name ?? "",
         phone: r.phone ?? "",
         whatsappNumber: r.whatsappNumber ?? r.phone ?? "",
         vehicleType: r.vehicleType ?? "",
         plateNumber: r.plateNumber ?? "",
       },
       fields: [
-        { key: "name", label: "Full name", wide: true },
         { key: "phone", label: "Phone number", placeholder: "08012345678" },
         { key: "whatsappNumber", label: "WhatsApp number", placeholder: "08012345678" },
         { key: "vehicleType", label: "Vehicle", type: "select", options: [...RIDER_VEHICLES] },
         { key: "plateNumber", label: "Plate number (optional)" },
       ],
-      locked: [{ label: "Delivery state", value: r.state ? stateName(r.state) : undefined }],
+      locked: [
+        { label: "Full name", value: r.name || "Set from your payout account" },
+        { label: "Delivery state", value: r.state ? stateName(r.state) : undefined },
+      ],
       lockNote: "Your delivery state is set by the store. Contact the store to change it.",
     };
   }
@@ -117,7 +118,6 @@ async function loadRecord(role: PartnerRole): Promise<WorkerRecord | null> {
 async function saveRecord(role: PartnerRole, values: Record<string, string>): Promise<WorkerRecord> {
   if (role === "rider") {
     return updateMyRider({
-      name: values.name,
       phone: values.phone,
       whatsappNumber: values.whatsappNumber,
       vehicleType: values.vehicleType as "bike" | "car" | "van" | "bus",

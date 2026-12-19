@@ -134,9 +134,9 @@ export async function acceptPackage(riderId: string, orderId: string, sellerId: 
     const phone = rider.whatsappNumber ?? rider.phone ?? "";
     const handovers = {
       ...order.handovers,
-      [sellerId]: { ...handover, riderId, riderName: rider.name, riderPhone: phone, acceptedAt: now },
+      [sellerId]: { ...handover, riderId, riderName: rider.name || "Rider", riderPhone: phone, acceptedAt: now },
     };
-    const carrierInfo: CarrierInfo = { ...order.carrierInfo, riderName: rider.name, riderPhone: phone };
+    const carrierInfo: CarrierInfo = { ...order.carrierInfo, riderName: rider.name || "Rider", riderPhone: phone };
     tx.update(ref, { handovers, carrierInfo, updatedAt: now });
   });
 }
@@ -174,7 +174,7 @@ export async function acceptShopPickup(riderId: string, orderId: string, sellerI
     tx.update(ref, {
       shopPickups: {
         ...order.shopPickups,
-        [sellerId]: { riderId, riderName: rider.name, riderPhone: phone, acceptedAt: now },
+        [sellerId]: { riderId, riderName: rider.name || "Rider", riderPhone: phone, acceptedAt: now },
       },
       updatedAt: now,
     });

@@ -25,12 +25,17 @@ export function firstAboutYouError(values: AboutYouInput): string | null {
   return parsed.success ? null : (parsed.error.issues[0]?.message ?? "Check your details.");
 }
 
-/** The first error in one About-you step: "identity" (name, phone) or "contact" (WhatsApp, email). */
-export function aboutYouPartError(values: AboutYouInput, part: "identity" | "contact"): string | null {
+/**
+ * The first error in one About-you step:
+ * "identity" (name, phone), "reach" (phone, WhatsApp, email; seller and rider), or "contact" (WhatsApp, email).
+ */
+export function aboutYouPartError(values: AboutYouInput, part: "identity" | "reach" | "contact"): string | null {
   const schema =
     part === "identity"
       ? aboutYouSchema.pick({ name: true, phone: true })
-      : aboutYouSchema.pick({ whatsappNumber: true, email: true });
+      : part === "reach"
+        ? aboutYouSchema.pick({ phone: true, whatsappNumber: true, email: true })
+        : aboutYouSchema.pick({ whatsappNumber: true, email: true });
   const parsed = schema.safeParse(values);
   return parsed.success ? null : (parsed.error.issues[0]?.message ?? "Check your details.");
 }

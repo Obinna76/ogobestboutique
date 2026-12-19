@@ -9,8 +9,10 @@ export interface AboutYouDraft extends AboutYouInput {
 }
 
 /**
- * About-you fields, split into two short steps so each card stays small:
- * "identity" = name and phone; "contact" = WhatsApp and email.
+ * About-you fields, in short steps so each card stays small:
+ * - "identity": full name and phone (customer sign-up, collection officer).
+ * - "reach": phone, WhatsApp and email, with no name (seller and rider; the name comes from the bank account).
+ * - "contact": WhatsApp and email (customer sign-up).
  */
 export function AboutYouFields({
   value,
@@ -20,7 +22,7 @@ export function AboutYouFields({
 }: {
   value: AboutYouDraft;
   onChange: (next: AboutYouDraft) => void;
-  part: "identity" | "contact";
+  part: "identity" | "reach" | "contact";
   /** Signed-in workers already have an email on their account, so it is shown, not typed. */
   emailLocked?: boolean;
 }) {
@@ -32,37 +34,23 @@ export function AboutYouFields({
     onChange({ ...value, sameAsPhone, whatsappNumber: sameAsPhone ? value.phone : value.whatsappNumber });
   }
 
-  if (part === "identity") {
-    return (
-      <div className="space-y-5">
-        <label className={labelClass}>
-          Full name
-          <input
-            className={inputClass}
-            value={value.name}
-            autoComplete="name"
-            onChange={(e) => onChange({ ...value, name: e.target.value })}
-          />
-        </label>
+  const phoneField = (
+    <label className={labelClass}>
+      Phone number
+      <input
+        className={inputClass}
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder="08012345678"
+        value={value.phone}
+        onChange={(e) => setPhone(e.target.value)}
+      />
+    </label>
+  );
 
-        <label className={labelClass}>
-          Phone number
-          <input
-            className={inputClass}
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            placeholder="08012345678"
-            value={value.phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-        </label>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-5">
+  const contactFields = (
+    <>
       <div>
         <label className="flex items-center gap-2 text-xs text-[#4D4942]">
           <input
@@ -99,6 +87,34 @@ export function AboutYouFields({
         />
         {emailLocked && <span className="mt-1 block text-[11px] font-normal text-[#6E6A63]">This is the email on your account.</span>}
       </label>
-    </div>
+    </>
   );
+
+  if (part === "identity") {
+    return (
+      <div className="space-y-5">
+        <label className={labelClass}>
+          Full name
+          <input
+            className={inputClass}
+            value={value.name}
+            autoComplete="name"
+            onChange={(e) => onChange({ ...value, name: e.target.value })}
+          />
+        </label>
+        {phoneField}
+      </div>
+    );
+  }
+
+  if (part === "reach") {
+    return (
+      <div className="space-y-5">
+        {phoneField}
+        {contactFields}
+      </div>
+    );
+  }
+
+  return <div className="space-y-5">{contactFields}</div>;
 }

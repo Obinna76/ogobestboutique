@@ -7,7 +7,6 @@ export const RIDER_VEHICLES = ["bike", "car", "van", "bus"] as const;
 
 /** Rider application form. Shared by the browser form and the API route. */
 export const riderApplicationSchema = z.object({
-  name: z.string().trim().min(2, "Enter your full name.").max(120),
   whatsappNumber: z
     .string()
     .trim()
@@ -27,7 +26,6 @@ export type RiderApplicationInput = z.infer<typeof riderApplicationSchema>;
 
 /** Fields a rider may edit on their own profile. Their state and approval are not editable here. */
 export const riderProfileSchema = riderApplicationSchema.pick({
-  name: true,
   phone: true,
   whatsappNumber: true,
   vehicleType: true,

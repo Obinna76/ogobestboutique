@@ -4,6 +4,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { SELLER_AGREEMENT_VERSION } from "@/lib/sellers/agreement";
 import type { SellerApplicationInput, SellerProfileInput } from "@/lib/sellers/schema";
 import type { Seller, SellerStatus } from "@/types/store";
+import { toTitleCase } from "@/lib/utils/account-name";
 import type { SelfieRecord } from "@/lib/business/selfie-schema";
 
 export const SELLERS_COLLECTION = "sellers";
@@ -37,7 +38,7 @@ export async function createSellerApplication(input: {
     businessName: input.application.businessName,
     businessAddress: input.application.businessAddress,
     state: input.application.state,
-    ownerName: input.application.ownerName,
+    ownerName: toTitleCase(input.resolvedAccountName),
     phone: input.application.phone,
     whatsappNumber: input.application.whatsappNumber,
     bank: {

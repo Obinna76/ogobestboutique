@@ -61,7 +61,7 @@ export function AdminRidersPanel({ onChanged }: { onChanged?: (riders: Rider[]) 
   }
 
   async function remove(rider: Rider) {
-    if (!window.confirm(`Delete ${rider.name}? Their rider access is removed. This cannot be undone.`)) return;
+    if (!window.confirm(`Delete ${rider.name || "this rider"}? Their rider access is removed. This cannot be undone.`)) return;
     setBusy(rider.id);
     setError(null);
     try {
@@ -161,7 +161,7 @@ function RiderRow({
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#111111]">{rider.name}</p>
+          <p className="text-sm font-semibold text-[#111111]">{rider.name || "Name not set yet"}</p>
           <p className="text-[11px] text-[#6E6A63]">
             {rider.whatsappNumber ?? rider.phone} · {rider.email}
             {rider.state ? ` · ${rider.state}` : ""}

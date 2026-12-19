@@ -49,7 +49,7 @@ async function loadProfile(role: Role): Promise<ProfileDetails | null> {
     const r = await fetchMyRider();
     if (!r) return null;
     return {
-      name: r.name,
+      name: r.name || "Your profile",
       status: r.status ?? "approved",
       rows: [
         ["WhatsApp", r.whatsappNumber ?? r.phone],

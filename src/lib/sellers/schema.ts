@@ -5,7 +5,6 @@ import { selfieSubmitSchema } from "@/lib/business/selfie-schema";
 
 /** Shape of the seller application form. Shared by the browser form and the API route. */
 export const sellerApplicationSchema = z.object({
-  ownerName: z.string().trim().min(2, "Enter your full name.").max(120),
   businessName: z.string().trim().min(2, "Enter your business name.").max(120),
   businessAddress: z.string().trim().min(5, "Enter your business address.").max(300),
   phone: z

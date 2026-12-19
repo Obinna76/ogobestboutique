@@ -2,6 +2,7 @@ import "server-only";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { createTransferRecipient, listNigerianBanks, resolveBankAccount } from "@/lib/paystack/client";
 import type { PayoutBankAccount } from "@/types/store";
+import { toTitleCase } from "@/lib/utils/account-name";
 
 export class BankAccountError extends Error {
   constructor(
@@ -57,6 +58,12 @@ export async function saveBankAccount(
     // A new account waits 24 hours before money is sent to it (set in the payouts module).
     changedAt: changed || !previous ? now : previous.changedAt,
   };
-  await ref.update({ bank, updatedAt: now });
+  // Riders have no name until their bank account is added, so the account name becomes their name.
+  const riderWithoutName = !sellerSnap.exists && riderSnap.exists && !riderSnap.data()?.name;
+  await ref.update({
+    bank,
+    updatedAt: now,
+    ...(riderWithoutName ? { name: toTitleCase(resolved.accountName) } : {}),
+  });
   return bank;
 }
