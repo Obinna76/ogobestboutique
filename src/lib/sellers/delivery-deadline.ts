@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Transaction } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
+import { notifyRefundsOwed } from "@/lib/notifications/events";
 import { isHandedOver, isResolved } from "@/lib/sellers/order-completion";
 import type { Order, OrderItem, OrderRefund, Product, SellerDelivery } from "@/types/store";
 
@@ -74,6 +75,8 @@ export async function cancelOverdueSellerItems(now: Date = new Date()): Promise<
     try {
       await cancelInTransaction(doc.id, now);
       changed += 1;
+      // Tells the customer about the refund. Never blocks the cancellation.
+      await notifyRefundsOwed(doc.id, now).catch(() => undefined);
     } catch {
       // Order changed since the query; the next run will look at it again.
     }

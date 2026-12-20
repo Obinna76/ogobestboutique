@@ -9,6 +9,7 @@ import {
   orderPaidToCustomer,
   orderPaidToSeller,
   orderStageToCustomer,
+  refundOwed,
   welcomeCustomer,
   payoutFailed,
   payoutSent,
@@ -168,4 +169,27 @@ export async function notifyApplicationReceived(
   await notifyOnce(`application_received__${role}__${applicant.id}`, () =>
     applicationReceived({ to: email, name, role }),
   );
+}
+
+/**
+ * Emails the customer for each refund created in the last 24 hours that is still waiting for bank details.
+ * Keyed on the refund ID, so each refund is emailed once even if the cron runs again.
+ */
+export async function notifyRefundsOwed(orderId: string, now: Date = new Date()): Promise<void> {
+  const db = getAdminDb();
+  if (!db) return;
+  const snap = await db.collection("orders").doc(orderId).get();
+  if (!snap.exists) return;
+  const order = { ...(snap.data() as Omit<Order, "id">), id: snap.id } as Order;
+  const email = order.customer.email?.trim();
+  if (!email) return;
+  const cutoff = now.getTime() - 24 * 60 * 60 * 1000;
+  const fresh = (order.refunds ?? []).filter(
+    (r) => r.status === "awaiting_bank_details" && Date.parse(r.createdAt) >= cutoff,
+  );
+  for (const refund of fresh) {
+    await notifyOnce(`refund_owed__${refund.id}`, () =>
+      refundOwed({ to: email, name: order.customer.fullName, orderCode: order.orderCode, amountKobo: refund.amountKobo }),
+    );
+  }
 }

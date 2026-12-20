@@ -260,3 +260,27 @@ export function applicationReceived(input: { to: string; name: string; role: App
   ]);
   return { category: "accounts", to: input.to, subject, html, text: body };
 }
+
+/** Tells a customer that items from their order were cancelled and a refund is owed. */
+export function refundOwed(input: { to: string; name: string; orderCode: string; amountKobo: number }): EmailMessage {
+  const name = input.name.trim() || "there";
+  const amount = formatNaira(input.amountKobo);
+  const trackUrl = `${SITE}/track`;
+  const subject = `Refund of ${amount} for order ${input.orderCode}`;
+  const html = layout(
+    "A refund is due on your order",
+    `<p style="margin:0 0 12px">Hi ${escapeHtml(name)},</p>` +
+      `<p style="margin:0 0 12px">Part of order <strong>${escapeHtml(input.orderCode)}</strong> could not be delivered because the seller did not hand it over in time. The cancelled items come to <strong>${amount}</strong>, and we will refund that amount to you.</p>` +
+      `<p style="margin:0 0 12px">To receive the refund, add your bank account on the tracking page using your order code and phone number. Nothing else is needed.</p>`,
+    trackUrl,
+    "Add my bank details",
+  );
+  const body = text([
+    `Hi ${name},`,
+    "",
+    `Part of order ${input.orderCode} could not be delivered because the seller did not hand it over in time. The cancelled items come to ${amount}, and we will refund that amount to you.`,
+    "",
+    `To receive the refund, add your bank account on the tracking page using your order code and phone number: ${trackUrl}`,
+  ]);
+  return { category: "orders", to: input.to, subject, html, text: body };
+}
