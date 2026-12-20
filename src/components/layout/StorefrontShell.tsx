@@ -7,6 +7,7 @@ import { Footer } from "@/components/layout/Footer";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { AuthModal } from "@/components/account/AuthModal";
 import { WelcomeModal } from "@/components/account/WelcomeModal";
+import { PromoBanner } from "@/components/layout/PromoBanner";
 import { useAccountStore } from "@/lib/store/account-store";
 
 export function StorefrontShell({ children }: { children: React.ReactNode }) {
@@ -32,6 +33,7 @@ export function StorefrontShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-surface text-ink">
+      <PromoBanner />
       <Navbar />
       <div className="flex-1">{children}</div>
       <Footer />

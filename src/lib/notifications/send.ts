@@ -2,7 +2,7 @@ import "server-only";
 import { metric } from "@vercel/functions";
 
 /** Which sender address an email goes out from. Each one is a mailbox-free alias on the verified domain. */
-export type EmailCategory = "orders" | "accounts" | "payouts";
+export type EmailCategory = "orders" | "accounts" | "payouts" | "promotions";
 
 export interface EmailMessage {
   category: EmailCategory;
@@ -10,6 +10,8 @@ export interface EmailMessage {
   subject: string;
   html: string;
   text: string;
+  /** Extra headers, e.g. List-Unsubscribe for marketing mail. */
+  headers?: Record<string, string>;
 }
 
 const RESEND_URL = "https://api.resend.com/emails";
@@ -47,6 +49,7 @@ export async function sendEmail(message: EmailMessage): Promise<boolean> {
         subject: message.subject,
         html: message.html,
         text: message.text,
+        ...(message.headers ? { headers: message.headers } : {}),
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
