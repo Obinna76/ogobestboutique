@@ -13,9 +13,9 @@ const DISMISSED_KEY = "ogo-dismissed-promo";
 const ROTATE_MS = 5000;
 
 /**
- * A slim strip above the navbar. When several promotions are live it rotates through them one at a
- * time. Hovering or focusing pauses the rotation. Dismissing hides it for the session; a newly
- * published promotion brings it back.
+ * A slim strip above the navbar. When several promotions are live it slides through them one at a
+ * time. Hovering or focusing pauses the rotation. The text links to the offer. Dismissing hides it
+ * for the session; a newly published promotion brings it back.
  */
 export function PromoBanner() {
   const [banners, setBanners] = useState<Banner[]>([]);
@@ -49,7 +49,7 @@ export function PromoBanner() {
 
   if (count === 0) return null;
 
-  const current = banners[index % count];
+  const current = index % count;
 
   function dismiss() {
     window.sessionStorage.setItem(DISMISSED_KEY, banners.map((b) => b.id).join(","));
@@ -62,48 +62,69 @@ export function PromoBanner() {
 
   return (
     <div
-      className="relative z-50 bg-ink text-white"
+      className="relative z-50 overflow-hidden bg-ink text-white"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       aria-roledescription="announcements"
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-center gap-2 px-10 py-2.5 text-center text-sm sm:gap-3">
-        {count > 1 && (
-          <button type="button" onClick={() => step(-1)} aria-label="Previous announcement" className="shrink-0 rounded-full px-1.5 text-white/80 hover:text-white">
+      {/* Every message sits side by side; the track slides to the current one */}
+      <div
+        className="flex py-2.5 text-center text-sm transition-transform duration-700 ease-in-out motion-reduce:transition-none"
+        style={{ transform: `translateX(-${current * 100}%)` }}
+        aria-live="polite"
+      >
+        {banners.map((b, i) => (
+          <div key={b.id} aria-hidden={i !== current} className="flex w-full shrink-0 items-center justify-center px-12">
+            <a
+              href={b.ctaUrl}
+              tabIndex={i === current ? 0 : -1}
+              className="min-w-0 truncate font-medium hover:underline"
+            >
+              {b.text}
+            </a>
+          </div>
+        ))}
+      </div>
+
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            onClick={() => step(-1)}
+            aria-label="Previous announcement"
+            className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full px-1.5 text-white/80 hover:text-white"
+          >
             ‹
           </button>
-        )}
-        <p className="min-w-0 truncate font-medium" aria-live="polite">
-          <a href={current.ctaUrl} className="hover:underline">
-            {current.text}
-          </a>
-        </p>
-        {count > 1 && (
-          <button type="button" onClick={() => step(1)} aria-label="Next announcement" className="shrink-0 rounded-full px-1.5 text-white/80 hover:text-white">
+          <button
+            type="button"
+            onClick={() => step(1)}
+            aria-label="Next announcement"
+            className="absolute top-1/2 right-9 -translate-y-1/2 rounded-full px-1.5 text-white/80 hover:text-white"
+          >
             ›
           </button>
-        )}
-      </div>
-      {count > 1 && (
-        <div className="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 gap-1">
-          {banners.map((b, i) => (
-            <button
-              key={b.id}
-              type="button"
-              onClick={() => setIndex(i)}
-              aria-label={`Show announcement ${i + 1}`}
-              className={`h-1 w-1 rounded-full ${i === index % count ? "bg-white" : "bg-white/35"}`}
-            />
-          ))}
-        </div>
+          <div className="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 gap-1">
+            {banners.map((b, i) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-label={`Show announcement ${i + 1}`}
+                className={`h-1 w-1 rounded-full transition-colors ${i === current ? "bg-white" : "bg-white/35"}`}
+              />
+            ))}
+          </div>
+        </>
       )}
+
       <button
         type="button"
         onClick={dismiss}
         aria-label="Dismiss announcement"
-        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-white/80 hover:text-white"
+        className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-1 text-white/80 hover:text-white"
       >
         ×
       </button>
