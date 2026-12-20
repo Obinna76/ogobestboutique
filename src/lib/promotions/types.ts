@@ -1,4 +1,8 @@
-export type PromotionStatus = "draft" | "sending" | "sent";
+/** Email promotions move draft → sending → sent. Posts move draft ⇄ published (no email). */
+export type PromotionStatus = "draft" | "sending" | "sent" | "published";
+
+/** "email": sent to customers by email and optionally shown on the storefront. "post_only": storefront only. */
+export type PromotionChannel = "email" | "post_only";
 
 export interface PromotionBanner {
   enabled: boolean;
@@ -21,6 +25,7 @@ export interface Promotion {
   id: string;
   /** Internal name, shown only in the admin list. */
   name: string;
+  channel: PromotionChannel;
   subject: string;
   preheader: string;
   headline: string;
@@ -39,9 +44,18 @@ export interface Promotion {
 /** The fields an admin can write. Status and stats are managed by the server. */
 export type PromotionInput = Pick<
   Promotion,
-  "name" | "subject" | "preheader" | "headline" | "body" | "heroImageUrl" | "ctaLabel" | "ctaUrl" | "banner"
+  "name" | "channel" | "subject" | "preheader" | "headline" | "body" | "heroImageUrl" | "ctaLabel" | "ctaUrl" | "banner"
 >;
 
 export const SUBJECT_MAX = 120;
 export const HEADLINE_MAX = 90;
 export const BODY_MAX = 3000;
+
+/** Whether a promotion is on the storefront right now: switched on, and inside its date window. */
+export function isLiveNow(p: Pick<Promotion, "banner">, now: Date = new Date()): boolean {
+  if (!p.banner.enabled) return false;
+  const { startsAt, endsAt } = p.banner;
+  if (startsAt && Date.parse(startsAt) > now.getTime()) return false;
+  if (endsAt && Date.parse(endsAt) < now.getTime()) return false;
+  return true;
+}

@@ -7,16 +7,26 @@ import {
   deletePromotion,
   fetchAudienceCount,
   fetchPromotions,
+  publishPost,
   savePromotion,
   sendNextPromotionBatch,
   sendTestPromotion,
 } from "@/lib/promotions/client";
 import { renderPromotionEmail } from "@/lib/promotions/email-template";
-import { BODY_MAX, HEADLINE_MAX, SUBJECT_MAX, type Promotion, type PromotionInput, type PromotionStatus } from "@/lib/promotions/types";
+import {
+  BODY_MAX,
+  HEADLINE_MAX,
+  SUBJECT_MAX,
+  type Promotion,
+  type PromotionChannel,
+  type PromotionInput,
+  type PromotionStatus,
+} from "@/lib/promotions/types";
 
 /** Form state. Dates use the browser's datetime-local format and are converted on save. */
 interface Draft {
   id: string | null;
+  channel: PromotionChannel;
   name: string;
   subject: string;
   preheader: string;
@@ -33,6 +43,7 @@ interface Draft {
 
 const EMPTY_DRAFT: Draft = {
   id: null,
+  channel: "email",
   name: "",
   subject: "",
   preheader: "",
@@ -47,11 +58,12 @@ const EMPTY_DRAFT: Draft = {
   bannerEnd: "",
 };
 
-const STATUS_LABEL: Record<PromotionStatus, string> = { draft: "Draft", sending: "Sending", sent: "Sent" };
+const STATUS_LABEL: Record<PromotionStatus, string> = { draft: "Draft", sending: "Sending", sent: "Sent", published: "Published" };
 const STATUS_CLASS: Record<PromotionStatus, string> = {
   draft: "bg-gray-100 text-gray-700",
   sending: "bg-blue-100 text-blue-800",
   sent: "bg-emerald-100 text-emerald-800",
+  published: "bg-emerald-100 text-emerald-800",
 };
 
 function toLocalInput(iso: string | null): string {
@@ -65,6 +77,7 @@ function toLocalInput(iso: string | null): string {
 function fromPromotion(p: Promotion): Draft {
   return {
     id: p.id,
+    channel: p.channel,
     name: p.name,
     subject: p.subject,
     preheader: p.preheader,
@@ -84,6 +97,7 @@ function toInput(d: Draft): PromotionInput {
   const iso = (v: string) => (v ? new Date(v).toISOString() : null);
   return {
     name: d.name,
+    channel: d.channel,
     subject: d.subject,
     preheader: d.preheader,
     headline: d.headline,
@@ -138,7 +152,9 @@ export function AdminPromotionsPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const pauseRef = useRef(false);
 
-  const locked = status !== "draft";
+  const isPost = draft?.channel === "post_only";
+  // Email promotions lock once sending starts. Posts stay editable; their live state follows publish.
+  const locked = !!draft && !isPost && status !== "draft";
 
   useEffect(() => {
     let active = true;
@@ -165,8 +181,8 @@ export function AdminPromotionsPanel() {
     }
   }
 
-  function openNew() {
-    setDraft({ ...EMPTY_DRAFT });
+  function openNew(channel: PromotionChannel) {
+    setDraft({ ...EMPTY_DRAFT, channel });
     setStatus("draft");
     setStats({ sent: 0, failed: 0, total: 0 });
     setDirty(false);
@@ -282,6 +298,23 @@ export function AdminPromotionsPanel() {
     pauseRef.current = true;
   }
 
+  /** Publishes or unpublishes a post. Saves unsaved changes first so the storefront shows the latest version. */
+  async function setPublished(published: boolean) {
+    const saved = dirty || !draft?.id ? await save() : draft;
+    if (!saved?.id) return;
+    setError(null);
+    try {
+      const next = await publishPost(saved.id, published);
+      setStatus(next.status);
+      setNotice(
+        published ? "Published. It is now on the storefront and the Offers page." : "Unpublished. It has been removed from the storefront.",
+      );
+      await reloadList();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update this post.");
+    }
+  }
+
   async function remove() {
     if (!draft?.id) return;
     if (!window.confirm("Delete this draft? This cannot be undone.")) return;
@@ -330,9 +363,14 @@ export function AdminPromotionsPanel() {
             <h2 className="font-display text-2xl font-bold text-ink">Promotions</h2>
             <p className="mt-1 text-sm text-ink-muted">Write an email with images and a button, preview it, and send it to your customers.</p>
           </div>
-          <button type="button" onClick={openNew} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-[#2A2A2A]">
-            <Plus className="h-4 w-4" /> New promotion
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => openNew("post_only")} className="inline-flex h-10 items-center gap-2 rounded-full border border-[#DED9D0] bg-white px-5 text-sm font-semibold text-ink hover:bg-[#F7F5F2]">
+              <Plus className="h-4 w-4" /> New post
+            </button>
+            <button type="button" onClick={() => openNew("email")} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-[#2A2A2A]">
+              <Plus className="h-4 w-4" /> New promotion
+            </button>
+          </div>
         </div>
 
         {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
@@ -369,7 +407,7 @@ export function AdminPromotionsPanel() {
                     <p className="truncate font-semibold text-ink">{p.name}</p>
                     <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_CLASS[p.status]}`}>{STATUS_LABEL[p.status]}</span>
                   </div>
-                  <p className="mt-1 truncate text-sm text-ink-muted">{p.subject}</p>
+                  <p className="mt-1 truncate text-sm text-ink-muted">{p.channel === "post_only" ? `Post, no email · ${p.headline}` : p.subject}</p>
                   <div className="mt-3 flex flex-wrap gap-3 text-xs text-ink-muted">
                     {p.status !== "draft" && <span>{p.stats.sent} sent</span>}
                     {p.stats.failed > 0 && <span className="text-red-700">{p.stats.failed} failed</span>}
@@ -425,12 +463,12 @@ export function AdminPromotionsPanel() {
             <Field label="Internal name">
               <input className={inputClass} value={draft.name} disabled={locked} onChange={(e) => update("name", e.target.value)} placeholder="Eid sale 2027" />
             </Field>
-            <Field label="Email subject" count={draft.subject.length} max={SUBJECT_MAX}>
+            {!isPost && <Field label="Email subject" count={draft.subject.length} max={SUBJECT_MAX}>
               <input className={inputClass} value={draft.subject} disabled={locked} maxLength={SUBJECT_MAX} onChange={(e) => update("subject", e.target.value)} placeholder="Up to 30% off this weekend" />
-            </Field>
-            <Field label="Preview text" count={draft.preheader.length} max={150}>
+            </Field>}
+            {!isPost && <Field label="Preview text" count={draft.preheader.length} max={150}>
               <input className={inputClass} value={draft.preheader} disabled={locked} maxLength={150} onChange={(e) => update("preheader", e.target.value)} placeholder="Shown next to the subject in the inbox" />
-            </Field>
+            </Field>}
           </Section>
 
           <Section title="Content">
@@ -480,7 +518,7 @@ export function AdminPromotionsPanel() {
           </Section>
 
           <Section title="Store banner" hint="Shows a strip across the top of the storefront while it is live.">
-            <div className="flex items-center justify-between rounded-xl border border-[#E6E1D8] px-4 py-3">
+            {!isPost && <div className="flex items-center justify-between rounded-xl border border-[#E6E1D8] px-4 py-3">
               <span className="text-sm font-semibold text-ink">Show on the storefront</span>
               <button
                 type="button"
@@ -492,7 +530,7 @@ export function AdminPromotionsPanel() {
               >
                 <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${draft.bannerEnabled ? "left-5" : "left-0.5"}`} />
               </button>
-            </div>
+            </div>}
             <Field label="Banner text" count={draft.bannerText.length} max={120}>
               <input className={inputClass} value={draft.bannerText} disabled={locked} maxLength={120} onChange={(e) => update("bannerText", e.target.value)} placeholder="Free delivery in Lagos this weekend" />
             </Field>
@@ -522,7 +560,7 @@ export function AdminPromotionsPanel() {
             </div>
           </Section>
 
-          <Section title="Send" hint="Sent from promotions@ogobestboutique.com.ng. Customers who unsubscribed are skipped.">
+          {!isPost && <Section title="Send" hint="Sent from promotions@ogobestboutique.com.ng. Customers who unsubscribed are skipped.">
             {status === "sent" && (
               <div className="grid grid-cols-3 gap-3 text-center">
                 <Stat label="Sent" value={stats.sent} />
@@ -578,7 +616,29 @@ export function AdminPromotionsPanel() {
                 {running && <span className="self-center text-xs text-ink-muted">Sending in batches. Keep this page open.</span>}
               </div>
             )}
-          </Section>
+          </Section>}
+
+          {isPost && (
+            <Section title="Publish" hint="Posts appear on the storefront and the Offers page. They are never emailed.">
+              <p className="text-sm text-ink">
+                {status === "published" ? "Live on the storefront now." : "Not published yet. Customers cannot see it."}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {status === "published" ? (
+                  <button type="button" onClick={() => setPublished(false)} className="h-10 rounded-full border border-[#DED9D0] bg-white px-5 text-sm font-semibold text-ink hover:bg-[#F7F5F2]">
+                    Unpublish
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setPublished(true)} disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-[#2A2A2A] disabled:opacity-50">
+                    <Megaphone className="h-4 w-4" /> Publish
+                  </button>
+                )}
+                <a href="/offers" target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-full border border-[#DED9D0] bg-white px-5 text-sm font-semibold text-ink hover:bg-[#F7F5F2]">
+                  View Offers page
+                </a>
+              </div>
+            </Section>
+          )}
         </div>
       </div>
 

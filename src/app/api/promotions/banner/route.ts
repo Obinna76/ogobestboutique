@@ -1,22 +1,26 @@
 import { NextResponse } from "next/server";
-import { activeBanner } from "@/lib/promotions/promotions";
+import { listLivePromotions } from "@/lib/promotions/promotions";
 
 export const dynamic = "force-dynamic";
 
-/** Public: the storefront banner that is live right now, or null. Only the fields the banner needs. */
+/**
+ * Public: every promotion live on the storefront right now, newest first. The strip rotates through them.
+ * With no button link, a banner points to its card on the Offers page.
+ */
 export async function GET() {
   try {
-    const promotion = await activeBanner();
-    const body = promotion
-      ? {
-          id: promotion.id,
-          text: promotion.banner.text,
-          ctaLabel: promotion.ctaLabel,
-          ctaUrl: promotion.ctaUrl,
-        }
-      : null;
-    return NextResponse.json({ banner: body }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
+    const promotions = await listLivePromotions();
+    const banners = promotions.map((p) => {
+      const hasLink = !!p.ctaUrl && !!p.ctaLabel;
+      return {
+        id: p.id,
+        text: p.banner.text.trim() || p.headline,
+        ctaLabel: hasLink ? p.ctaLabel : "See offer",
+        ctaUrl: hasLink ? p.ctaUrl : `/offers#${p.id}`,
+      };
+    });
+    return NextResponse.json({ banners }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
   } catch {
-    return NextResponse.json({ banner: null });
+    return NextResponse.json({ banners: [] });
   }
 }

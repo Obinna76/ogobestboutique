@@ -4,7 +4,7 @@ import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { sendEmail, type EmailMessage } from "@/lib/notifications/send";
 import { renderPromotionEmail } from "@/lib/promotions/email-template";
 import { oneClickUnsubscribeEndpoint, unsubscribeUrl } from "@/lib/promotions/unsubscribe";
-import type { Promotion, PromotionInput, PromotionStats } from "@/lib/promotions/types";
+import { isLiveNow, type Promotion, type PromotionInput, type PromotionStats, type PromotionStatus } from "@/lib/promotions/types";
 
 /** Customers per request. Resend allows about 2 sends a second, so pacing keeps each batch inside the time limit. */
 export const BATCH_SIZE = 40;
@@ -21,7 +21,8 @@ function emptyStats(): PromotionStats {
 }
 
 function toPromotion(id: string, data: Record<string, unknown>): Promotion {
-  return { ...(data as Omit<Promotion, "id">), id };
+  // Promotions saved before posts existed have no channel. They are emails.
+  return { ...(data as Omit<Promotion, "id">), channel: data.channel === "post_only" ? "post_only" : "email", id };
 }
 
 export async function listPromotions(): Promise<Promotion[]> {
@@ -37,7 +38,9 @@ export async function getPromotion(id: string): Promise<Promotion | null> {
 export async function createPromotion(input: PromotionInput): Promise<Promotion> {
   const now = new Date().toISOString();
   const ref = requireDb().collection("promotions").doc();
-  const data = { ...input, status: "draft" as const, stats: emptyStats(), createdAt: now, updatedAt: now };
+  // A post is only live once it is published, so its banner starts switched off.
+  const banner = input.channel === "post_only" ? { ...input.banner, enabled: false } : input.banner;
+  const data = { ...input, banner, status: "draft" as const, stats: emptyStats(), createdAt: now, updatedAt: now };
   await ref.set(data);
   return toPromotion(ref.id, data);
 }
@@ -52,9 +55,13 @@ export async function updatePromotion(id: string, input: PromotionInput): Promis
     const snap = await tx.get(ref);
     if (!snap.exists) return null;
     const current = toPromotion(snap.id, snap.data() ?? {});
-    if (current.status !== "draft") throw new PromotionLockedError("This promotion has already started sending and can no longer be edited.");
+    // Email promotions lock once sending starts. Posts stay editable; their live state follows publish/unpublish.
+    if (current.channel === "email" && current.status !== "draft") {
+      throw new PromotionLockedError("This promotion has already started sending and can no longer be edited.");
+    }
     const now = new Date().toISOString();
-    const next = { ...input, updatedAt: now };
+    const banner = current.channel === "post_only" ? { ...input.banner, enabled: current.banner.enabled } : input.banner;
+    const next = { ...input, banner, updatedAt: now };
     tx.update(ref, next);
     return { ...current, ...next };
   });
@@ -65,7 +72,9 @@ export async function deletePromotion(id: string): Promise<"deleted" | "missing"
   const ref = db.collection("promotions").doc(id);
   const snap = await ref.get();
   if (!snap.exists) return "missing";
-  if (snap.data()?.status !== "draft") return "locked";
+  // Posts can be removed any time (this takes them off the storefront). Emails only while they are drafts.
+  const isPost = snap.data()?.channel === "post_only";
+  if (!isPost && snap.data()?.status !== "draft") return "locked";
   await ref.delete();
   return "deleted";
 }
@@ -116,6 +125,7 @@ function buildMessage(promotion: Promotion, to: string, uid: string): EmailMessa
 
 /** Sends a single test to the admin's own inbox. Does not touch the campaign stats. */
 export async function sendPromotionTest(promotion: Promotion, adminUid: string): Promise<boolean> {
+  if (promotion.channel === "post_only") throw new Error("Posts are not emailed.");
   const auth = getAdminAuth();
   if (!auth) throw new Error("Firebase is not configured.");
   const user = await auth.getUser(adminUid);
@@ -142,6 +152,7 @@ export async function sendNextBatch(id: string): Promise<BatchResult> {
   const ref = db.collection("promotions").doc(id);
   const promotion = await getPromotion(id);
   if (!promotion) throw new Error("Promotion not found.");
+  if (promotion.channel === "post_only") throw new Error("Posts are not emailed. Publish it on the storefront instead.");
   if (promotion.status === "sent") {
     return { sent: 0, failed: promotion.stats.failed, total: promotion.stats.total, done: true, skippedOptOut: 0 };
   }
@@ -203,16 +214,38 @@ export async function sendNextBatch(id: string): Promise<BatchResult> {
   return { sent, failed, total: nextStats.total, done, skippedOptOut };
 }
 
-/** The promotion whose banner is switched on and whose date window includes now. */
-export async function activeBanner(now: Date = new Date()): Promise<Promotion | null> {
-  const snap = await requireDb().collection("promotions").where("banner.enabled", "==", true).limit(20).get();
-  const live = snap.docs
+/** Every promotion on the storefront right now, newest first. Banners rotate through these; /offers lists them all. */
+export async function listLivePromotions(now: Date = new Date()): Promise<Promotion[]> {
+  const snap = await requireDb().collection("promotions").where("banner.enabled", "==", true).limit(50).get();
+  return snap.docs
     .map((d) => toPromotion(d.id, d.data()))
-    .filter((p) => {
-      const { startsAt, endsAt } = p.banner;
-      if (startsAt && Date.parse(startsAt) > now.getTime()) return false;
-      if (endsAt && Date.parse(endsAt) < now.getTime()) return false;
-      return !!p.banner.text.trim();
-    });
-  return live[0] ?? null;
+    .filter((p) => isLiveNow(p, now) && !!p.headline)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 10);
+}
+
+/**
+ * Publishes or unpublishes a post. Posts never send email. Publishing sets the banner on,
+ * so the post appears on the storefront and the Offers page.
+ */
+export async function setPostPublished(id: string, published: boolean): Promise<Promotion | null> {
+  const db = requireDb();
+  const ref = db.collection("promotions").doc(id);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return null;
+    const current = toPromotion(snap.id, snap.data() ?? {});
+    if (current.channel !== "post_only") {
+      throw new PromotionLockedError("Email promotions are sent to customers, not published. Use Send instead.");
+    }
+    if (published && !current.headline) throw new Error("Add a headline before publishing.");
+    if (published && !current.body && !current.heroImageUrl) throw new Error("Add a message or an image before publishing.");
+    const next = {
+      status: (published ? "published" : "draft") as PromotionStatus,
+      banner: { ...current.banner, enabled: published },
+      updatedAt: new Date().toISOString(),
+    };
+    tx.update(ref, next);
+    return { ...current, ...next };
+  });
 }

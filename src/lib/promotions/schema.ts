@@ -16,7 +16,8 @@ const cloudinaryUrl = z
 export const promotionSchema = z
   .object({
     name: z.string().trim().min(1, "Give the promotion a name.").max(80),
-    subject: z.string().trim().min(1, "Write an email subject.").max(SUBJECT_MAX),
+    channel: z.enum(["email", "post_only"]).default("email"),
+    subject: z.string().trim().max(SUBJECT_MAX),
     preheader: z.string().trim().max(150),
     headline: z.string().trim().min(1, "Write a headline.").max(HEADLINE_MAX),
     body: z.string().trim().max(BODY_MAX),
@@ -31,13 +32,19 @@ export const promotionSchema = z
     }),
   })
   .superRefine((value, ctx) => {
+    if (value.channel === "email" && !value.subject) {
+      ctx.addIssue({ code: "custom", path: ["subject"], message: "Write an email subject." });
+    }
+    if (value.channel === "post_only" && !value.body && !value.heroImageUrl) {
+      ctx.addIssue({ code: "custom", path: ["body"], message: "A post needs a message or an image." });
+    }
     if (value.ctaUrl && !value.ctaLabel) {
       ctx.addIssue({ code: "custom", path: ["ctaLabel"], message: "Add button text for the link." });
     }
     if (value.ctaLabel && !value.ctaUrl) {
       ctx.addIssue({ code: "custom", path: ["ctaUrl"], message: "Add a link for the button." });
     }
-    if (value.banner.enabled && !value.banner.text) {
+    if (value.channel === "email" && value.banner.enabled && !value.banner.text) {
       ctx.addIssue({ code: "custom", path: ["banner", "text"], message: "Write the banner text." });
     }
     if (value.banner.startsAt && value.banner.endsAt && Date.parse(value.banner.endsAt) <= Date.parse(value.banner.startsAt)) {

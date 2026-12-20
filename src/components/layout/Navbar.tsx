@@ -20,6 +20,7 @@ interface WorkLink {
 const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Shop", href: "/shop" },
+  { label: "Offers", href: "/offers" },
   { label: "Collections", href: "/#categories" },
   { label: "Track Order", href: "/track" },
   { label: "Visit Us", href: "/visit-us" },

@@ -53,3 +53,8 @@ export interface SendProgress {
 export async function sendNextPromotionBatch(id: string): Promise<SendProgress> {
   return adminRequest<SendProgress>(`/api/admin/promotions/${id}/send`, { method: "POST" });
 }
+
+/** Publishes or unpublishes a post. Posts are shown on the storefront and never emailed. */
+export async function publishPost(id: string, published: boolean): Promise<Promotion> {
+  return (await adminRequest<{ promotion: Promotion }>(`/api/admin/promotions/${id}/publish`, { method: "POST", body: { published } })).promotion;
+}

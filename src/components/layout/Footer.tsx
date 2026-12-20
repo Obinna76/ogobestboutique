@@ -90,6 +90,11 @@ export function Footer() {
                   Chat on WhatsApp
                 </a>
               </li>
+              <li>
+                <Link href="/offers" className="hover:text-ink">
+                  Offers
+                </Link>
+              </li>
               <li className="pt-1">
                 <Link
                   href="/track"
