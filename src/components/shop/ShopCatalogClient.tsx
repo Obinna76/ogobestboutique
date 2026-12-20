@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { SlidersHorizontal, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants/store";
 import { stateName } from "@/lib/constants/nigeria-states";
 import { useAccountStore } from "@/lib/store/account-store";
@@ -15,8 +15,18 @@ import {
 import type { CategorySlug, Product } from "@/types/store";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { StateSelectModal } from "@/components/shop/StateSelectModal";
+import { ShopPromoCard } from "@/components/shop/ShopPromoCard";
 
 type StateMode = "all" | "mine" | "other";
+
+/** Short pill labels so all six pills fit on one line on phones. */
+const SHORT_CATEGORY_LABEL: Record<string, string> = {
+  "womens-wear": "Women",
+  "mens-wear": "Men",
+  shoes: "Shoes",
+  bags: "Bags",
+  accessories: "Access.",
+};
 
 interface ShopCatalogClientProps {
   products: Product[];
@@ -40,6 +50,7 @@ export function ShopCatalogClient({
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sort, setSort] = useState<CatalogSortOption>(initialSort);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const router = useRouter();
 
   // State filter: every state by default. "My state" uses the signed-in customer's saved state.
   const [stateMode, setStateMode] = useState<StateMode>("all");
@@ -112,6 +123,17 @@ export function ShopCatalogClient({
     setSelectedColor("");
     setInStockOnly(false);
     setSort("featured");
+    router.replace("/shop");
+  }
+
+  /** The search text came from the navbar (?q=). Clearing it keeps the category and sort in the URL. */
+  function clearQuery() {
+    setQuery("");
+    const params = new URLSearchParams();
+    if (selectedCategory !== "all") params.set("category", selectedCategory);
+    if (sort !== "featured") params.set("sort", sort);
+    const search = params.toString();
+    router.replace(search ? `/shop?${search}` : "/shop");
   }
 
   function handleCategorySelect(nextCategory: CategorySlug | "all") {
@@ -122,55 +144,29 @@ export function ShopCatalogClient({
 
   return (
     <main className="bg-surface">
-      {/* Editorial Warm-Stone Header Band (Matches Home Hero Palette) */}
-      <section className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-10 sm:py-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center gap-2 text-xs text-[#6E6A63]"
-          >
-            <Link href="/" className="transition hover:text-[#111111]">
-              Home
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-[#111111]">
-              {activeCategoryMeta ? activeCategoryMeta.name : "Shop"}
-            </span>
-          </nav>
+      {/* Promotion header: the live promotion replaces the old header band */}
+      <section className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8 lg:px-10">
+        <ShopPromoCard className="mt-0" />
 
-          <div className="mt-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.22em] text-[#6E6A63] uppercase">
-                OGOBEST COLLECTION
-              </p>
-              <h1 className="mt-2 font-sans text-3xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-4xl">
-                {activeCategoryMeta ? activeCategoryMeta.name : "ALL STYLES"}
-              </h1>
-              <p className="mt-2 max-w-xl text-xs leading-relaxed text-[#5D5952] sm:text-sm">
-                {activeCategoryMeta
-                  ? activeCategoryMeta.description
-                  : "Browse curated women's wear, men's wear, shoes, bags, and accessories — available for pickup or delivery or delivery across Nigeria."}
-              </p>
-            </div>
-            <p className="text-xs font-medium text-[#6E6A63]">
-              Showing{" "}
-              <span className="font-semibold text-[#111111]">
-                {filteredProducts.length}
-              </span>{" "}
-              {filteredProducts.length === 1 ? "item" : "items"}
-            </p>
-          </div>
+        <div className="mt-6 flex items-end justify-between gap-4">
+          <h1 className="font-sans text-2xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-3xl">
+            {activeCategoryMeta ? activeCategoryMeta.name : "All styles"}
+          </h1>
+          <p className="text-xs font-medium text-[#6E6A63]">
+            <span className="font-semibold text-[#111111]">{filteredProducts.length}</span>{" "}
+            {filteredProducts.length === 1 ? "item" : "items"}
+          </p>
         </div>
       </section>
 
       {/* Controls & Catalog Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
+      <section className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-10">
         {/* Category Pills Row */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => handleCategorySelect("all")}
-            className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+            className={`flex-1 rounded-full px-2 py-2 text-[11px] font-semibold whitespace-nowrap transition sm:flex-none sm:px-4 sm:text-xs ${
               selectedCategory === "all"
                 ? "bg-[#111111] text-white"
                 : "border border-[#DED9D0] bg-surface text-[#111111] hover:border-[#111111]"
@@ -185,17 +181,19 @@ export function ShopCatalogClient({
                 key={category.slug}
                 type="button"
                 onClick={() => handleCategorySelect(category.slug)}
-                className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                className={`flex-1 rounded-full px-2 py-2 text-[11px] font-semibold whitespace-nowrap transition sm:flex-none sm:px-4 sm:text-xs ${
                   isActive
                     ? "bg-[#111111] text-white"
                     : "border border-[#DED9D0] bg-surface text-[#111111] hover:border-[#111111]"
                 }`}
               >
-                {category.name}
+                <span className="sm:hidden">{SHORT_CATEGORY_LABEL[category.slug] ?? category.name}</span>
+                <span className="hidden sm:inline">{category.name}</span>
               </button>
             );
           })}
         </div>
+
 
         {/* State filter: All states (default), My state, Other state */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -267,17 +265,19 @@ export function ShopCatalogClient({
 
         {/* Search + Filter Toggle + Sort Bar */}
         <div className="mt-6 flex flex-col gap-3 border-b border-[#ECE8E1] pb-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6E6A63]" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search styles, colors, tags..."
-              aria-label="Filter catalog by search"
-              className="h-10 w-full rounded-[4px] border border-[#DED9D0] bg-[#F7F5F2] pr-3 pl-10 text-xs text-[#111111] placeholder:text-[#6E6A63] focus:border-[#111111] focus:bg-white focus:outline-none sm:text-sm"
-            />
-          </div>
+          {query.trim() !== "" ? (
+            <button
+              type="button"
+              onClick={clearQuery}
+              className="inline-flex h-10 w-fit items-center gap-2 rounded-full border border-[#DED9D0] bg-surface px-4 text-xs font-medium text-[#111111] transition hover:border-[#111111]"
+            >
+              Results for &ldquo;{query.trim()}&rdquo;
+              <X className="h-3.5 w-3.5" />
+              <span className="sr-only">Clear search</span>
+            </button>
+          ) : (
+            <span />
+          )}
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button

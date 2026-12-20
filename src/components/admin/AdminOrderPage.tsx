@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect } from "react";
-import { ArrowLeft } from "lucide-react";
 import { AdminOrderTracking } from "@/components/admin/AdminOrderTracking";
 import { useAdminStore } from "@/lib/store/admin-store";
 
@@ -23,14 +21,6 @@ export function AdminOrderPage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-      <Link
-        href="/admin"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] hover:underline"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to dashboard
-      </Link>
-
       {!order && orders.length === 0 && (
         <p className="rounded-2xl border border-[#ECE8E1] bg-surface p-6 text-sm text-[#6E6A63]">
           Loading order…

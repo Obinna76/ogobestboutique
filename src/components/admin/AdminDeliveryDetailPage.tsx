@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Phone } from "lucide-react";
+import { Phone } from "lucide-react";
 import { subscribeToAdminOrders } from "@/lib/data/admin-sync";
 import { fetchAdminSellers } from "@/lib/sellers/client";
 import { buildSellerWhatsAppUrl, buildWhatsAppUrl, normalizeNigerianWhatsApp } from "@/lib/utils/whatsapp";
@@ -65,9 +65,6 @@ export function AdminDeliveryDetailPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-8">
-      <Link href={backHref} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6E6A63] hover:text-[#111111]">
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to delivery buckets
-      </Link>
 
       <div>
         <p className="text-[11px] uppercase tracking-wide text-[#6E6A63]">Delivery</p>

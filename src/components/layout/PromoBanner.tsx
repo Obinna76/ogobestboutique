@@ -76,16 +76,10 @@ export function PromoBanner() {
           </button>
         )}
         <p className="min-w-0 truncate font-medium" aria-live="polite">
-          {current.text}
-        </p>
-        {current.ctaLabel && (
-          <a
-            href={current.ctaUrl}
-            className="shrink-0 whitespace-nowrap rounded-full border border-white/40 px-3 py-1 text-xs font-semibold hover:bg-white hover:text-ink"
-          >
-            {current.ctaLabel}
+          <a href={current.ctaUrl} className="hover:underline">
+            {current.text}
           </a>
-        )}
+        </p>
         {count > 1 && (
           <button type="button" onClick={() => step(1)} aria-label="Next announcement" className="shrink-0 rounded-full px-1.5 text-white/80 hover:text-white">
             ›

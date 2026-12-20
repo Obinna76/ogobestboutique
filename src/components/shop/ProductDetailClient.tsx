@@ -173,31 +173,6 @@ export function ProductDetailClient({
       {/* Subtle Top Breadcrumb Band */}
       <div className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-4">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex flex-wrap items-center gap-2 text-xs text-[#6E6A63]"
-          >
-            <Link href="/" className="transition hover:text-[#111111]">
-              Home
-            </Link>
-            <span>/</span>
-            <Link href="/shop" className="transition hover:text-[#111111]">
-              Shop
-            </Link>
-            {categoryInfo && (
-              <>
-                <span>/</span>
-                <Link
-                  href={`/shop/${categoryInfo.slug}`}
-                  className="transition hover:text-[#111111]"
-                >
-                  {categoryInfo.name}
-                </Link>
-              </>
-            )}
-            <span>/</span>
-            <span className="font-medium text-[#111111]">{product.name}</span>
-          </nav>
         </div>
       </div>
 

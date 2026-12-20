@@ -150,7 +150,7 @@ export function Navbar() {
                 if (window.history.length > 1) router.back();
                 else router.push("/");
               }}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink hover:bg-surface-muted md:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink hover:bg-surface-muted"
               aria-label="Go back"
             >
               <ArrowLeft className="h-5 w-5" />

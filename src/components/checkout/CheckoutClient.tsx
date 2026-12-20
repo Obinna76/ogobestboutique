@@ -611,22 +611,7 @@ export function CheckoutClient() {
       {/* Header Band */}
       <section className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-8 sm:py-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-          <nav
-            aria-label="Breadcrumb"
-            className="flex items-center gap-2 text-xs text-[#6E6A63]"
-          >
-            <Link href="/" className="hover:text-[#111111]">
-              Home
-            </Link>
-            <span>/</span>
-            <Link href="/shop" className="hover:text-[#111111]">
-              Shop
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-[#111111]">Checkout</span>
-          </nav>
-
-          <h1 className="mt-3 font-sans text-3xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-4xl">
+          <h1 className="font-sans text-3xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-4xl">
             Checkout
           </h1>
           <p className="mt-1.5 text-xs text-[#5D5952] sm:text-sm">

@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import { TrackingCard, type DotTone } from "@/components/ui/TrackingCard";
 import { fetchSellerOrders, postSellerDelivery } from "@/lib/sellers/client";
 import { SELLER_DELIVERY_LABELS, SELLER_DELIVERY_STEPS, sellerOrderStatusLabel } from "@/lib/sellers/delivery-steps";
@@ -41,16 +39,9 @@ export function SellerOrderDetail({ orderId }: { orderId: string }) {
     };
   }, [status, orderId]);
 
-  const back = (
-    <Link href="/business/seller" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] hover:underline">
-      <ArrowLeft className="h-3.5 w-3.5" /> All orders
-    </Link>
-  );
-
   if (status === "signed_out") {
     return (
       <div className="space-y-4">
-        {back}
         <p className="text-sm text-[#4D4942]">Log in to view this order.</p>
         <button
           type="button"
@@ -68,7 +59,6 @@ export function SellerOrderDetail({ orderId }: { orderId: string }) {
   if (!order) {
     return (
       <div className="space-y-4">
-        {back}
         <p role="alert" className="text-sm text-red-700">
           {error ?? "This order was not found."}
         </p>
@@ -78,7 +68,6 @@ export function SellerOrderDetail({ orderId }: { orderId: string }) {
 
   return (
     <div className="space-y-4">
-      {back}
       {error && (
         <p role="alert" className="text-xs text-red-700">
           {error}

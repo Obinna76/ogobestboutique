@@ -480,7 +480,7 @@ export function AdminPromotionsPanel() {
             </Field>
           </Section>
 
-          <Section title="Image" hint="One wide image works best, about 1200 × 675 px.">
+          <Section title="Image" hint="Email: about 1200 × 675 px. Shop page advert: 1200 × 400 px (3:1). Keep text away from the edges.">
             {draft.heroImageUrl ? (
               <div className="relative overflow-hidden rounded-xl border border-[#E6E1D8]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

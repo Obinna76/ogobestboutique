@@ -17,6 +17,9 @@ export async function GET() {
         text: p.banner.text.trim() || p.headline,
         ctaLabel: hasLink ? p.ctaLabel : "See offer",
         ctaUrl: hasLink ? p.ctaUrl : `/offers#${p.id}`,
+        headline: p.headline,
+        message: p.body.trim().slice(0, 140),
+        imageUrl: p.heroImageUrl ?? "",
       };
     });
     return NextResponse.json({ banners }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });

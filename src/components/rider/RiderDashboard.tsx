@@ -250,7 +250,6 @@ export function RiderDashboard({ view = { kind: "list" } }: { view?: RiderView }
     const title = RIDER_SECTION_TITLES[view.section];
     return shell(
       <div className="space-y-6">
-        <BackLink />
         <Section title={`${title} (${sectionCounts[view.section]})`}>
           {view.section === "buckets-waiting" && (
             <>
@@ -499,7 +498,6 @@ function BucketPage({
   if (!bucket) {
     return (
       <div className="space-y-4">
-        <BackLink />
         <EmptyState text="This bucket is not in your list any more." />
       </div>
     );
@@ -508,7 +506,6 @@ function BucketPage({
   const mine = bucket.packages.filter((p) => p.status !== "available");
   return (
     <div className="space-y-6">
-      <BackLink />
       <PartnerHeader
         eyebrow="Bucket"
         title={bucket.company}
@@ -574,7 +571,6 @@ function DeliveryPage({
   if (!pkg) {
     return (
       <div className="space-y-4">
-        <BackLink />
         <EmptyState text="This delivery is not in your list any more." />
       </div>
     );
@@ -598,7 +594,6 @@ function DeliveryPage({
 
   return (
     <div className="space-y-6">
-      <BackLink />
       <div className="mx-auto max-w-md">
         <TrackingCard
           code={`Order : ${pkg.orderCode}`}
@@ -654,10 +649,3 @@ function DeliveryPage({
   );
 }
 
-function BackLink() {
-  return (
-    <Link href="/business/rider" className="text-xs font-semibold text-[#111111] hover:underline">
-      ← Back to your deliveries
-    </Link>
-  );
-}

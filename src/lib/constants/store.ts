@@ -20,7 +20,7 @@ export const STORE_INFO = {
     closes: "16:00",
   },
   phoneDisplay: "+234 708 331 6507",
-  phoneHref: "tel:+2347083316507",
+  phoneHref: "tel:+2348060485149",
   whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2347083316507",
   highlights: [
     "Unisex business",

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { subscribeToAdminOrders } from "@/lib/data/admin-sync";
 import { fetchAdminSellers } from "@/lib/sellers/client";
 import type { CollectionCenterView, DeliveryTableView } from "@/lib/collection/centers";
@@ -200,10 +200,6 @@ export function AdminDeliveryStatePage({ stateId }: { stateId: string }) {
 
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
-      <Link href="/admin?tab=ready_delivery" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] hover:underline">
-        <ArrowLeft className="h-3.5 w-3.5" /> All states
-      </Link>
-
       <div>
         <h1 className="font-sans text-xl font-bold text-[#111111]">{center.stateName} delivery</h1>
         <p className="mt-1 text-xs text-[#6E6A63]">Delivery days from Lagos: {dayLabel}</p>

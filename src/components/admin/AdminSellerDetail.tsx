@@ -2,9 +2,8 @@
 
 import { SelfieReview } from "@/components/admin/SelfieReview";
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BadgeCheck, ArrowLeft } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 import { saveProductReview, subscribeToAdminProducts } from "@/lib/data/admin-sync";
 import { fetchAdminSellers, setAdminSellerState, setAdminSellerStatus } from "@/lib/sellers/client";
 import { formatNaira } from "@/lib/utils/currency";
@@ -89,11 +88,6 @@ export function AdminSellerDetail({ sellerId }: { sellerId: string }) {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      <Link href="/admin" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111111] hover:underline">
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to dashboard
-      </Link>
-
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
           {error}
