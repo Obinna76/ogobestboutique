@@ -112,6 +112,33 @@ function toInput(d: Draft): PromotionInput {
 const inputClass =
   "mt-1.5 w-full rounded-xl border border-[#DED9D0] bg-white px-3.5 py-2.5 text-sm text-ink focus:border-ink focus:outline-none disabled:bg-[#F7F5F2] disabled:text-ink-muted";
 
+/** Copyable link to a promotion's own page. Pasting it on social media shows the promotion's preview. */
+function ShareLink({ path }: { path: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard is blocked; the link is still shown below.
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <code className="min-w-0 flex-1 truncate rounded-xl border border-[#E6E1D8] bg-[#F7F5F2] px-3 py-2 text-xs text-ink">{path}</code>
+      <button type="button" onClick={copy} className="h-10 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-[#2A2A2A]">
+        {copied ? "Copied" : "Copy link"}
+      </button>
+      <a href={path} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center rounded-full border border-[#DED9D0] bg-white px-5 text-sm font-semibold text-ink hover:bg-[#F7F5F2]">
+        Open
+      </a>
+    </div>
+  );
+}
+
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-[#E6E1D8] bg-white p-5">
@@ -480,7 +507,7 @@ export function AdminPromotionsPanel() {
             </Field>
           </Section>
 
-          <Section title="Image" hint="Email: about 1200 × 675 px. Shop page advert: 1200 × 400 px (3:1). Keep text away from the edges.">
+          <Section title="Image" hint="Email: about 1200 × 675 px. Shop page advert: 1200 × 400 px (3:1). Keep text away from the edges. Share previews are padded to 1200 × 630 so the whole poster shows.">
             {draft.heroImageUrl ? (
               <div className="relative overflow-hidden rounded-xl border border-[#E6E1D8]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -617,6 +644,12 @@ export function AdminPromotionsPanel() {
               </div>
             )}
           </Section>}
+
+          {draft.id && (
+            <Section title="Share link" hint="Paste this link anywhere. It previews the promotion's image and headline. It works while the promotion is live.">
+              <ShareLink path={`/offers/${draft.id}`} />
+            </Section>
+          )}
 
           {isPost && (
             <Section title="Publish" hint="Posts appear on the storefront and the Offers page. They are never emailed.">

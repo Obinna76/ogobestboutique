@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { listLivePromotions } from "@/lib/promotions/promotions";
 import { STORE_INFO } from "@/lib/constants/store";
+import { OfferCard } from "@/components/offers/OfferCard";
 
 export const dynamic = "force-dynamic";
 
@@ -10,17 +11,7 @@ export const metadata: Metadata = {
   description: `Current offers and promotions from ${STORE_INFO.name}.`,
 };
 
-function endsLabel(iso: string | null): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return `Ends ${date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}`;
-}
-
-/**
- * Every promotion live on the storefront right now, newest first. Banner links jump to these cards.
- * Each poster is shown whole (never cropped), beside its message.
- */
+/** Every promotion live on the storefront right now, newest first. Each offer has its own shareable page. */
 export default async function OffersPage() {
   const offers = await listLivePromotions();
 
@@ -50,65 +41,9 @@ export default async function OffersPage() {
           </div>
         ) : (
           <div className="space-y-8 sm:space-y-10">
-            {offers.map((offer) => {
-              const ends = endsLabel(offer.banner.endsAt);
-              const paragraphs = offer.body
-                .split(/\n\s*\n/)
-                .map((p) => p.trim())
-                .filter(Boolean);
-              const hasLink = !!offer.ctaUrl && !!offer.ctaLabel;
-              return (
-                <article
-                  key={offer.id}
-                  id={offer.id}
-                  className="scroll-mt-24 grid overflow-hidden rounded-3xl border border-[#E6E1D8] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] md:grid-cols-2"
-                >
-                  {offer.heroImageUrl && (
-                    <div className="flex items-center justify-center bg-[#F3F0EA] p-5 sm:p-8">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={offer.heroImageUrl}
-                        alt={offer.headline}
-                        className="max-h-[560px] w-full rounded-2xl object-contain"
-                      />
-                    </div>
-                  )}
-
-                  <div className="flex flex-col justify-center p-6 sm:p-10">
-                    {ends && (
-                      <span className="inline-flex w-fit items-center rounded-full bg-[#F7F5F2] px-3 py-1 text-xs font-semibold text-ink-muted">
-                        {ends}
-                      </span>
-                    )}
-                    <h2 className="mt-4 font-display text-2xl leading-tight font-bold tracking-tight text-ink sm:text-3xl">
-                      {offer.headline}
-                    </h2>
-                    {paragraphs.map((p, i) => (
-                      <p key={i} className="mt-4 text-sm leading-7 text-ink-muted sm:text-base">
-                        {p}
-                      </p>
-                    ))}
-                    <div className="mt-8">
-                      {hasLink ? (
-                        <a
-                          href={offer.ctaUrl}
-                          className="inline-flex h-11 items-center rounded-full bg-ink px-7 text-sm font-semibold text-white transition hover:bg-[#2A2A2A]"
-                        >
-                          {offer.ctaLabel}
-                        </a>
-                      ) : (
-                        <Link
-                          href="/shop"
-                          className="inline-flex h-11 items-center rounded-full bg-ink px-7 text-sm font-semibold text-white transition hover:bg-[#2A2A2A]"
-                        >
-                          Shop the offer
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            {offers.map((offer) => (
+              <OfferCard key={offer.id} offer={offer} />
+            ))}
           </div>
         )}
       </div>

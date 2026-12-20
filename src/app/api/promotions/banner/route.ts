@@ -11,12 +11,12 @@ export async function GET() {
   try {
     const promotions = await listLivePromotions();
     const banners = promotions.map((p) => {
-      const hasLink = !!p.ctaUrl && !!p.ctaLabel;
+      // Every advert opens its own offer page, which has the button to the promotion's link.
       return {
         id: p.id,
         text: p.banner.text.trim() || p.headline,
-        ctaLabel: hasLink ? p.ctaLabel : "See offer",
-        ctaUrl: hasLink ? p.ctaUrl : `/offers#${p.id}`,
+        ctaLabel: p.ctaLabel,
+        ctaUrl: `/offers/${p.id}`,
         headline: p.headline,
         message: p.body.trim().slice(0, 140),
         imageUrl: p.heroImageUrl ?? "",
