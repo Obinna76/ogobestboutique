@@ -2,7 +2,7 @@ import "server-only";
 import { assertSelfieForApproval } from "@/lib/business/selfie-server";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { SELLER_AGREEMENT_VERSION } from "@/lib/sellers/agreement";
-import type { SellerApplicationInput, SellerProfileInput } from "@/lib/sellers/schema";
+import type { SellerApplicationInput, SellerProfileInput, SellerShopPhotoInput } from "@/lib/sellers/schema";
 import type { Seller, SellerStatus } from "@/types/store";
 import { toTitleCase } from "@/lib/utils/account-name";
 import type { SelfieRecord } from "@/lib/business/selfie-schema";
@@ -64,17 +64,15 @@ export async function createSellerApplication(input: {
 }
 
 /** A seller updates their own business name, address and WhatsApp number. */
-export async function updateSellerProfile(sellerId: string, input: SellerProfileInput): Promise<Seller | null> {
+export async function updateSellerProfile(
+  sellerId: string,
+  input: Partial<SellerProfileInput & SellerShopPhotoInput>,
+): Promise<Seller | null> {
   const ref = requireDb().collection(SELLERS_COLLECTION).doc(sellerId);
   const snapshot = await ref.get();
   if (!snapshot.exists) return null;
-  await ref.update({
-    businessName: input.businessName,
-    businessAddress: input.businessAddress,
-    phone: input.phone,
-    whatsappNumber: input.whatsappNumber,
-    updatedAt: new Date().toISOString(),
-  });
+  const changes = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
+  await ref.update({ ...changes, updatedAt: new Date().toISOString() });
   return getSellerById(sellerId);
 }
 

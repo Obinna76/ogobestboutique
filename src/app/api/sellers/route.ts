@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { verifyUserRequest } from "@/lib/firebase/require-user";
 import { resolveBankAccount } from "@/lib/paystack/client";
 import { createSellerApplication, getSellerById, updateSellerProfile } from "@/lib/sellers/sellers";
-import { sellerApplicationSchema, sellerProfileSchema } from "@/lib/sellers/schema";
+import {
+  sellerApplicationSchema,
+  sellerProfileSchema,
+  sellerShopPhotoSchema,
+  type SellerProfileInput,
+  type SellerShopPhotoInput,
+} from "@/lib/sellers/schema";
 import { acceptSelfie } from "@/lib/business/selfie-server";
 import { notifyAdminNewApplication, notifyApplicationReceived } from "@/lib/notifications/events";
 import { getIntegrationReadiness } from "@/lib/utils/env";
@@ -22,12 +28,23 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const check = await verifyUserRequest(request);
   if (!check.ok) return NextResponse.json({ error: check.error }, { status: check.status });
-  const parsed = sellerProfileSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Check the form and try again." }, { status: 400 });
+  const body = await request.json().catch(() => null);
+  const profile = sellerProfileSchema.safeParse(body);
+  const photo = sellerShopPhotoSchema.safeParse(body);
+  const input: Partial<SellerProfileInput & SellerShopPhotoInput> | null = profile.success
+    ? profile.data
+    : photo.success
+      ? photo.data
+      : null;
+  if (!input) {
+    const message = (profile.success ? undefined : profile.error.issues[0]?.message) ?? "Check the form and try again.";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+  if (input.shopFrontImage && !input.shopFrontImage.url.includes("/ogobest/sellers/")) {
+    return NextResponse.json({ error: "Upload your shop photo first." }, { status: 400 });
   }
   try {
-    const seller = await updateSellerProfile(check.uid, parsed.data);
+    const seller = await updateSellerProfile(check.uid, input);
     if (!seller) return NextResponse.json({ error: "You have not applied to sell yet." }, { status: 404 });
     return NextResponse.json({ seller });
   } catch (error) {

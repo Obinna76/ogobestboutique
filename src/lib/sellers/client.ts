@@ -62,6 +62,15 @@ export async function resolvePayoutAccount(bankCode: string, accountNumber: stri
   return data.accountName;
 }
 
+/** Replaces the shop-front photo shown on the landing page. */
+export async function updateMyShopPhoto(shopFrontImage: { publicId: string; url: string; alt: string }): Promise<Seller> {
+  const data = await authedFetch<{ seller: Seller }>("/api/sellers", {
+    method: "PATCH",
+    body: JSON.stringify({ shopFrontImage }),
+  });
+  return data.seller;
+}
+
 export async function updateMySeller(input: SellerProfileInput): Promise<Seller> {
   const data = await authedFetch<{ seller: Seller }>("/api/sellers", { method: "PATCH", body: JSON.stringify(input) });
   return data.seller;

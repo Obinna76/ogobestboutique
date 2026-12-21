@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { fetchMySeller } from "@/lib/sellers/client";
+import { fetchMySeller, updateMyShopPhoto } from "@/lib/sellers/client";
+import { uploadShopFrontImage } from "@/lib/cloudinary/upload";
 import { useAccountStore } from "@/lib/store/account-store";
 import type { Seller } from "@/types/store";
 import { SellerApplyForm } from "@/components/sellers/SellerApplyForm";
@@ -88,7 +89,7 @@ export function SellerPage() {
         {status === "signed_in" && seller && (
           <>
             <SellerStatusMessage seller={seller} />
-            <SubmittedDetails seller={seller} />
+            <SubmittedDetails seller={seller} onChange={setSeller} />
           </>
         )}
       </div>
@@ -128,7 +129,7 @@ function SellerStatusMessage({ seller }: { seller: Seller }) {
 }
 
 /** The details the seller submitted, shown read-only whatever their approval status. */
-function SubmittedDetails({ seller }: { seller: Seller }) {
+function SubmittedDetails({ seller, onChange }: { seller: Seller; onChange: (seller: Seller) => void }) {
   const rows: Array<[string, string]> = [
     ["Business name", seller.businessName],
     ["Business address", seller.businessAddress],
@@ -150,6 +151,7 @@ function SubmittedDetails({ seller }: { seller: Seller }) {
           className="object-cover"
         />
       </div>
+      <ShopPhotoChanger seller={seller} onChange={onChange} />
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -158,6 +160,52 @@ function SubmittedDetails({ seller }: { seller: Seller }) {
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+/** Lets the seller replace the shop photo that appears on the landing page. */
+function ShopPhotoChanger({ seller, onChange }: { seller: Seller; onChange: (seller: Seller) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  async function handleFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setSaved(false);
+    setBusy(true);
+    try {
+      const image = await uploadShopFrontImage(file, seller.businessName);
+      const updated = await updateMyShopPhoto({ publicId: image.publicId, url: image.url, alt: image.alt });
+      onChange(updated);
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update your shop photo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <label className="inline-flex h-10 cursor-pointer items-center rounded-full border border-[#D8D2C7] px-5 text-xs font-semibold text-[#111111] hover:bg-white">
+        {busy ? "Uploading…" : "Change shop photo"}
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          disabled={busy}
+          onChange={(event) => void handleFile(event.target.files?.[0])}
+        />
+      </label>
+      <p className="text-xs text-[#6E6A63]">This photo appears on the store&apos;s landing page.</p>
+      {saved && <p className="text-xs font-semibold text-emerald-700">Shop photo updated.</p>}
+      {error && (
+        <p role="alert" className="text-xs text-red-700">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
