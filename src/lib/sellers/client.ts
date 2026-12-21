@@ -62,6 +62,12 @@ export async function resolvePayoutAccount(bankCode: string, accountNumber: stri
   return data.accountName;
 }
 
+/** The link name of the signed-in seller's live shop, or null while the shop is not approved. */
+export async function fetchMyShopSlug(): Promise<string | null> {
+  const data = await authedFetch<{ slug: string | null }>("/api/sellers/shop-link");
+  return data.slug;
+}
+
 /** Replaces the shop-front photo shown on the landing page. */
 export async function updateMyShopPhoto(shopFrontImage: { publicId: string; url: string; alt: string }): Promise<Seller> {
   const data = await authedFetch<{ seller: Seller }>("/api/sellers", {

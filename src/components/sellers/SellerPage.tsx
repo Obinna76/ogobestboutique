@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { fetchMySeller, updateMyShopPhoto } from "@/lib/sellers/client";
+import { fetchMySeller, fetchMyShopSlug, updateMyShopPhoto } from "@/lib/sellers/client";
 import { uploadShopFrontImage } from "@/lib/cloudinary/upload";
 import { useAccountStore } from "@/lib/store/account-store";
 import type { Seller } from "@/types/store";
@@ -152,6 +152,7 @@ function SubmittedDetails({ seller, onChange }: { seller: Seller; onChange: (sel
         />
       </div>
       <ShopPhotoChanger seller={seller} onChange={onChange} />
+      {seller.status === "approved" && <ShopLinkShare />}
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -204,6 +205,77 @@ function ShopPhotoChanger({ seller, onChange }: { seller: Seller; onChange: (sel
       {error && (
         <p role="alert" className="text-xs text-red-700">
           {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Copy the shop link, or open WhatsApp with the link ready to paste into a Status. */
+function ShopLinkShare() {
+  const [slug, setSlug] = useState<string | null | undefined>(undefined);
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchMyShopSlug()
+      .then((value) => {
+        if (active) setSlug(value);
+      })
+      .catch(() => {
+        if (active) setSlug(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (slug === undefined) return <p className="text-xs text-[#6E6A63]">Preparing your shop link…</p>;
+  if (!slug) return <p className="text-xs text-[#6E6A63]">Your shop link appears once your shop is live.</p>;
+
+  const link = `${window.location.origin}/seller/${slug}`;
+  const message = `Shop with me on OgoBest Boutique: ${link}`;
+
+  async function copyLink() {
+    setFailed(false);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-[#ECE8E1] bg-white p-4">
+      <p className="text-xs font-semibold text-[#6E6A63]">Your shop link</p>
+      <p className="break-all text-sm text-[#111111]">{link}</p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void copyLink()}
+          className="h-10 rounded-full bg-[#111111] px-5 text-xs font-semibold text-white hover:bg-[#2A2A2A]"
+        >
+          {copied ? "Link copied" : "Copy shop link"}
+        </button>
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-10 items-center rounded-full border border-[#D8D2C7] px-5 text-xs font-semibold text-[#111111] hover:bg-[#F7F5F2]"
+        >
+          Share on WhatsApp
+        </a>
+      </div>
+      <p className="text-xs text-[#6E6A63]">
+        WhatsApp does not let other apps post to your Status. Tap Share on WhatsApp, then send the message to your
+        Status, or copy the link and paste it there yourself.
+      </p>
+      {failed && (
+        <p role="alert" className="text-xs text-red-700">
+          Could not copy. Select the link above and copy it manually.
         </p>
       )}
     </div>
