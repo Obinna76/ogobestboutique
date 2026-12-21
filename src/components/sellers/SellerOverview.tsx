@@ -2,13 +2,15 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Clock, Store, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Clock, Settings, Store, TrendingUp } from "lucide-react";
 import { fetchSellerProducts } from "@/lib/sellers/client";
 import { formatNaira } from "@/lib/utils/currency";
 import { sellerOrderStatusLabel } from "@/lib/sellers/delivery-steps";
 import type { Product, Seller } from "@/types/store";
 import type { SellerOrderView } from "@/lib/sellers/seller-orders";
 import { DashCard, DashEmpty, DashStat } from "@/components/ui/dashboard-cards";
+import { ShopLinkShare } from "@/components/sellers/ShopLinkShare";
 
 const LOW_STOCK = 2;
 const DAYS = 7;
@@ -88,13 +90,24 @@ export function SellerOverview({ seller, orders, ordersLoaded, waitingCount, onO
 
   return (
     <div className="space-y-5">
-      <header className="rounded-3xl bg-[#111111] p-5 text-white sm:p-6">
-        <p className="text-[11px] font-semibold tracking-wider text-white/60 uppercase">Welcome back</p>
-        <h2 className="mt-1 font-sans text-2xl font-extrabold tracking-tight sm:text-3xl">{seller.businessName}</h2>
-        <p className="mt-2 text-sm text-white/70">
-          {waitingCount} to hand over · {paid.length} paid {paid.length === 1 ? "order" : "orders"}
-        </p>
+      <header className="flex flex-col gap-4 rounded-3xl bg-[#111111] p-5 text-white sm:flex-row sm:items-end sm:justify-between sm:p-6">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold tracking-wider text-white/60 uppercase">Welcome back</p>
+          <h2 className="mt-1 truncate font-sans text-2xl font-extrabold tracking-tight sm:text-3xl">{seller.businessName}</h2>
+          <p className="mt-2 text-sm text-white/70">
+            {waitingCount} to hand over · {paid.length} paid {paid.length === 1 ? "order" : "orders"}
+          </p>
+        </div>
+        <Link
+          href="/sell"
+          className="inline-flex h-10 shrink-0 items-center gap-2 self-start rounded-full bg-white px-5 text-xs font-semibold text-[#111111] transition hover:bg-[#F4F1EC] sm:self-auto"
+        >
+          <Settings className="h-3.5 w-3.5" aria-hidden />
+          Shop profile
+        </Link>
       </header>
+
+      {seller.status === "approved" && <ShopLinkShare />}
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <DashStat label="Total sales" value={formatNaira(salesKobo)} hint="Paid orders, your items" icon={TrendingUp} />
