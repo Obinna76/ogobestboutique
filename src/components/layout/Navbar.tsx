@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Briefcase, Heart, Menu, Search, ShoppingBag, ShieldCheck, Store, Truck, User, Warehouse, X, type LucideIcon } from "lucide-react";
 import { selectCartCount, useCartStore } from "@/lib/store/cart-store";
 import { useAccountStore } from "@/lib/store/account-store";
@@ -52,6 +52,9 @@ function pageTitleFor(pathname: string): string {
   return first ? first.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "";
 }
 
+/** How long a single click waits before going back, so a double click can cancel it. */
+const BACK_CLICK_DELAY_MS = 250;
+
 const emptySubscribe = () => () => {};
 
 function useIsClient(): boolean {
@@ -74,6 +77,17 @@ export function Navbar() {
   const likeCount = useAccountStore((state) => state.likedIds.length);
   const openAuth = useAccountStore((state) => state.openAuth);
   const isSignedIn = accountStatus === "signed_in";
+  const backTimer = useRef<number | null>(null);
+
+  // Clear a pending back navigation if the navbar goes away or the page changes.
+  useEffect(() => {
+    return () => {
+      if (backTimer.current) window.clearTimeout(backTimer.current);
+    };
+  }, []);
+
+  // Where a double click on the back button goes: the dashboard for the kind of account signed in.
+  const dashboardHref = isAdmin ? "/admin" : isPartner ? "/business" : isSignedIn ? "/account" : "/";
 
   // Workers (partner accounts) see their work icon instead of the profile icon.
   const [approvedWork, setApprovedWork] = useState<WorkLink[]>([]);
@@ -146,10 +160,23 @@ export function Navbar() {
           ) : (
             <button
               type="button"
-              onClick={() => {
-                if (window.history.length > 1) router.back();
-                else router.push("/");
+              onClick={(event) => {
+                // Browsers report the click count: 1 for a single click, 2 for the second click of a double click.
+                if (event.detail >= 2) {
+                  if (backTimer.current) window.clearTimeout(backTimer.current);
+                  backTimer.current = null;
+                  router.push(dashboardHref);
+                  return;
+                }
+                // Wait briefly so a double click can cancel the single-click back navigation.
+                if (backTimer.current) window.clearTimeout(backTimer.current);
+                backTimer.current = window.setTimeout(() => {
+                  backTimer.current = null;
+                  if (window.history.length > 1) router.back();
+                  else router.push("/");
+                }, BACK_CLICK_DELAY_MS);
               }}
+              title="Back (double-click for dashboard)"
               className="inline-flex h-9 w-9 items-center justify-center rounded-md text-ink hover:bg-surface-muted"
               aria-label="Go back"
             >
