@@ -1,49 +1,9 @@
 import Link from "next/link";
 import type { Promotion } from "@/lib/promotions/types";
 import { ShareOfferButton } from "@/components/offers/ShareOfferButton";
+import { endsLabel } from "@/components/offers/OfferListCard";
 
-export function endsLabel(iso: string | null): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return null;
-  return `Ends ${date.toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}`;
-}
-
-/** A compact listing tile: poster, headline, end date and a short excerpt. The whole tile opens the offer's page. */
-export function OfferListCard({ offer }: { offer: Promotion }) {
-  const ends = endsLabel(offer.banner.endsAt);
-  const excerpt = offer.body.split(/\n\s*\n/)[0]?.trim() ?? "";
-
-  return (
-    <Link
-      href={`/offers/${offer.id}`}
-      className="group flex h-full flex-col overflow-hidden rounded-3xl border border-[#E6E1D8] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(0,0,0,0.08)]"
-    >
-      {offer.heroImageUrl && (
-        <div className="overflow-hidden bg-[#F3F0EA]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={offer.heroImageUrl}
-            alt={offer.headline}
-            loading="lazy"
-            className="block h-auto w-full transition duration-500 group-hover:scale-[1.02]"
-          />
-        </div>
-      )}
-
-      <div className="flex flex-1 flex-col p-5 sm:p-6">
-        {ends && <span className="text-xs font-semibold text-ink-muted">{ends}</span>}
-        <h2 className="mt-2 font-display text-lg leading-snug font-bold tracking-tight text-ink sm:text-xl">
-          {offer.headline}
-        </h2>
-        {excerpt && <p className="mt-2 line-clamp-2 text-sm leading-6 text-ink-muted">{excerpt}</p>}
-        <span className="mt-auto pt-5 text-sm font-semibold text-ink underline-offset-4 group-hover:underline">
-          View offer →
-        </span>
-      </div>
-    </Link>
-  );
-}
+export { endsLabel };
 
 /** One offer: the poster shown whole beside its message. Used on each offer's own page. */
 export function OfferCard({ offer, showShare = false }: { offer: Promotion; showShare?: boolean }) {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { listLivePromotions } from "@/lib/promotions/promotions";
 import { STORE_INFO } from "@/lib/constants/store";
-import { OfferListCard } from "@/components/offers/OfferCard";
+import { OfferListRow } from "@/components/offers/OfferListCard";
 
 export const dynamic = "force-dynamic";
 
@@ -40,11 +40,11 @@ export default async function OffersPage() {
             </Link>
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="divide-y divide-[#ECE8E1] overflow-hidden rounded-3xl border border-[#E6E1D8] bg-white">
             {offers.map((offer) => (
-              <OfferListCard key={offer.id} offer={offer} />
+              <OfferListRow key={offer.id} offer={offer} />
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </main>
