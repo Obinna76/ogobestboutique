@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getPublishedProducts } from "@/lib/data/products";
 import { listApprovedShops, type PublicShop } from "@/lib/sellers/shops";
 import { ProductCard } from "@/components/shop/ProductCard";
+import { socialImageUrl } from "@/lib/cloudinary/image";
 import { STORE_INFO } from "@/lib/constants/store";
 
 export const revalidate = 300;
@@ -20,9 +21,13 @@ async function findShop(slug: string): Promise<PublicShop | undefined> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shop = await findShop((await params).slug);
   if (!shop) return { title: "Shop not found" };
+  const description = `Shop ${shop.name} on ${STORE_INFO.name}.`;
+  const image = { url: socialImageUrl(shop.imageUrl), width: 1200, height: 630, alt: shop.imageAlt || shop.name };
   return {
-    title: `${shop.name}`,
-    description: `Shop ${shop.name} on ${STORE_INFO.name}.`,
+    title: shop.name,
+    description,
+    openGraph: { type: "website", title: shop.name, description, images: [image] },
+    twitter: { card: "summary_large_image", title: shop.name, description, images: [image.url] },
   };
 }
 
