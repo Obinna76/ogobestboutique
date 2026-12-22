@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyUserRequest } from "@/lib/firebase/require-user";
-import { resolveBankAccount } from "@/lib/paystack/client";
+import { createTransferRecipient, resolveBankAccount } from "@/lib/paystack/client";
 import { createSellerApplication, getSellerById, updateSellerProfile } from "@/lib/sellers/sellers";
 import {
   sellerApplicationSchema,
@@ -91,6 +91,22 @@ export async function POST(request: Request) {
     );
   }
 
+  // Payouts go to this recipient, so it must exist before the application is saved.
+  let recipientCode: string;
+  try {
+    recipientCode = await createTransferRecipient({
+      accountName,
+      accountNumber: application.accountNumber,
+      bankCode: application.bankCode,
+    });
+  } catch (error) {
+    console.error("[seller-recipient]", check.uid, error);
+    return NextResponse.json(
+      { error: "We could not set up payouts to this account. Check the details and try again." },
+      { status: 400 },
+    );
+  }
+
   const accepted = await acceptSelfie(check.uid, application.selfie);
   if (!accepted.ok) return NextResponse.json({ error: accepted.error }, { status: 400 });
   const seller = await createSellerApplication({
@@ -98,6 +114,7 @@ export async function POST(request: Request) {
     email: check.email,
     application,
     resolvedAccountName: accountName,
+    recipientCode,
     selfie: accepted.selfie,
   });
   await notifyAdminNewApplication("seller", seller);

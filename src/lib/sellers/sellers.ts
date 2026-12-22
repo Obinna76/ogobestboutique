@@ -29,6 +29,8 @@ export async function createSellerApplication(input: {
   email: string;
   application: SellerApplicationInput;
   resolvedAccountName: string;
+  /** Paystack transfer recipient for the account. Without it, payouts cannot be sent. */
+  recipientCode: string;
   selfie: SelfieRecord;
 }): Promise<Seller> {
   const now = new Date().toISOString();
@@ -46,6 +48,7 @@ export async function createSellerApplication(input: {
       bankName: input.application.bankName,
       accountNumber: input.application.accountNumber,
       accountName: input.resolvedAccountName,
+      recipientCode: input.recipientCode,
     },
     shopFrontImage: {
       publicId: input.application.shopFrontImage.publicId,
