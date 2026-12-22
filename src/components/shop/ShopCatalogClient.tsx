@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants/store";
 import { stateName } from "@/lib/constants/nigeria-states";
 import { useAccountStore } from "@/lib/store/account-store";
@@ -50,6 +50,8 @@ export function ShopCatalogClient({
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sort, setSort] = useState<CatalogSortOption>(initialSort);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  /** Categories, state, search, filters and sort stay hidden until the shopper opens them. */
+  const [controlsOpen, setControlsOpen] = useState(false);
   const router = useRouter();
 
   // State filter: every state by default. "My state" uses the signed-in customer's saved state.
@@ -152,15 +154,29 @@ export function ShopCatalogClient({
           <h1 className="font-sans text-2xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-3xl">
             {activeCategoryMeta ? activeCategoryMeta.name : "All styles"}
           </h1>
-          <p className="text-xs font-medium text-[#6E6A63]">
-            <span className="font-semibold text-[#111111]">{filteredProducts.length}</span>{" "}
-            {filteredProducts.length === 1 ? "item" : "items"}
-          </p>
+          <div className="flex items-center gap-3">
+            <p className="text-xs font-medium text-[#6E6A63]">
+              <span className="font-semibold text-[#111111]">{filteredProducts.length}</span>{" "}
+              {filteredProducts.length === 1 ? "item" : "items"}
+            </p>
+            <button
+              type="button"
+              onClick={() => setControlsOpen((prev) => !prev)}
+              aria-expanded={controlsOpen}
+              aria-controls="catalog-controls"
+              aria-label={controlsOpen ? "Hide categories and filters" : "Show categories and filters"}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#DED9D0] bg-surface text-[#111111] transition hover:border-[#111111]"
+            >
+              <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${controlsOpen ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          </div>
         </div>
       </section>
 
       {/* Controls & Catalog Grid */}
       <section className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 sm:pb-10 lg:px-10">
+        {controlsOpen && (
+          <div id="catalog-controls">
         {/* Category Pills Row */}
         <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2">
           <button
@@ -394,6 +410,8 @@ export function ShopCatalogClient({
                 </label>
               </div>
             </div>
+          </div>
+        )}
           </div>
         )}
 

@@ -136,12 +136,20 @@ export function ProductCard({
       </div>
 
       <div className="mt-3 flex flex-1 flex-col">
-        <Link
-          href={`/shop/product/${product.slug}`}
-          className="line-clamp-2 block text-[13px] font-semibold text-[#111111] transition hover:text-[#6E6A63]"
-        >
-          {product.name}
-        </Link>
+        <div className="flex min-w-0 items-center justify-between gap-2 px-1">
+          <Link
+            href={`/shop/product/${product.slug}`}
+            className="min-w-0 truncate text-[13px] font-semibold text-[#111111] transition hover:text-[#6E6A63]"
+          >
+            {product.name}
+          </Link>
+          {locationStateId && (
+            <p className="flex min-w-0 max-w-[45%] shrink-0 items-center gap-1 text-[11px] text-[#6E6A63]">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-green-600" aria-hidden />
+              <span className="truncate">{stateName(locationStateId)}</span>
+            </p>
+          )}
+        </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
           <span className="text-[13px] font-medium text-[#6E6A63]">
             {formatNaira(product.priceKobo)}
@@ -152,13 +160,6 @@ export function ProductCard({
             </span>
           )}
         </div>
-        {locationStateId && (
-          <p className="mt-1 flex items-center gap-1 text-[11px] text-[#6E6A63]">
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-green-600" aria-hidden />
-            <span className="truncate">{stateName(locationStateId)}</span>
-          </p>
-        )}
-
         {uniqueColors.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {uniqueColors.map((swatch) => {
