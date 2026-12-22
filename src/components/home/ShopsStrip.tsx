@@ -8,13 +8,10 @@ export async function ShopsStrip() {
   if (shops.length === 0) return null;
 
   return (
-    <section id="shops" className="bg-surface py-12 sm:py-14">
+    <section id="shops" className="bg-surface sm:py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
         <div className="text-center">
           <p className="text-[11px] font-semibold tracking-[0.22em] text-[#6E6A63] uppercase">Our sellers</p>
-          <h2 className="mt-2 font-sans text-2xl font-extrabold tracking-tight text-[#111111] sm:text-3xl">
-            Shop by boutique
-          </h2>
         </div>
 
         <ul className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:thin]">
