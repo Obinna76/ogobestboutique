@@ -660,7 +660,7 @@ export function CheckoutClient() {
 
   return (
     <main className="bg-surface">
-      <section ref={topRef} className="mx-auto max-w-7xl scroll-mt-24 px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
+      <section ref={topRef} className="mx-auto max-w-7xl scroll-mt-24 px-4 py-2 sm:px-6 sm:py-10 lg:px-10">
         <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
           <div className="space-y-5 lg:col-span-7">
             {/* Phone: the order summary folds away above the step */}
