@@ -108,6 +108,11 @@ export function Footer() {
         </div>
 
         <div className="border-t border-[#E6E1D8] px-4 py-5 text-center text-xs text-ink-muted">
+          <nav aria-label="Policies" className="mb-2 flex flex-wrap justify-center gap-x-5 gap-y-2">
+            <Link href="/privacy" className="hover:text-ink">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-ink">Terms of Use</Link>
+            <Link href="/returns" className="hover:text-ink">Returns &amp; Refunds</Link>
+          </nav>
           © {new Date().getFullYear()} {STORE_INFO.name}. Lagos & Enugu, Nigeria.
         </div>
       </div>
