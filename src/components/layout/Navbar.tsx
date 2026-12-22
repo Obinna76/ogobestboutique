@@ -9,6 +9,7 @@ import { useAccountStore } from "@/lib/store/account-store";
 import { fetchMySeller } from "@/lib/sellers/client";
 import { fetchMyRider } from "@/lib/riders/client";
 import { fetchMyOfficer } from "@/lib/officers/client";
+import { canGoBackInStore, recordPageView } from "@/lib/navigation/visit-trail";
 
 /** The work icon a signed-in worker sees in place of the profile icon. */
 interface WorkLink {
@@ -69,6 +70,7 @@ export function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
   const isLanding = pathname === "/";
+  useEffect(() => recordPageView(pathname), [pathname]);
   const cartCount = useCartStore(selectCartCount);
   const openDrawer = useCartStore((state) => state.openDrawer);
   const accountStatus = useAccountStore((state) => state.status);
@@ -172,7 +174,7 @@ export function Navbar() {
                 if (backTimer.current) window.clearTimeout(backTimer.current);
                 backTimer.current = window.setTimeout(() => {
                   backTimer.current = null;
-                  if (window.history.length > 1) router.back();
+                  if (canGoBackInStore()) router.back();
                   else router.push("/");
                 }, BACK_CLICK_DELAY_MS);
               }}
