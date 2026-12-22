@@ -6,10 +6,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   Accessibility,
+  ArrowLeft,
   ArrowRight,
   Building2,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   CreditCard,
@@ -37,6 +39,13 @@ import {
   type CheckoutFormValues,
 } from "@/lib/validation/checkout";
 import type { FulfillmentType, Order, PaymentMethod } from "@/types/store";
+import {
+  CheckoutStepper,
+  OrderSummary,
+  ReviewSection,
+  SelectDot,
+  type CheckoutStepDef,
+} from "@/components/checkout/CheckoutSteps";
 
 /** Keeps the chosen payment option valid for the fulfilment type and whether the delivery is same-state. */
 function resolvePaymentMethod(
@@ -49,6 +58,63 @@ function resolvePaymentMethod(
   // Pay on Delivery is the only option that needs a same-state delivery.
   if (method === "pay_on_delivery" && !sameStateDelivery) return "paystack";
   return method;
+}
+
+const STEPS: readonly CheckoutStepDef[] = [
+  { title: "Contact", description: "Who should we contact about this order?" },
+  { title: "Delivery", description: "Where should we send your order?" },
+  { title: "Payment", description: "Choose how you would like to pay." },
+  { title: "Review", description: "Check your details, then place your order." },
+];
+const LAST_STEP = STEPS.length - 1;
+
+type FieldErrors = Partial<Record<keyof CheckoutFormValues, string>>;
+
+/** The form fields each step checks before the buyer can continue. Review checks everything. */
+const STEP_FIELDS: Array<Array<keyof CheckoutFormValues>> = [
+  ["fullName", "phone", "email"],
+  ["fulfillmentType", "deliveryState", "deliveryAddress", "deliveryNote"],
+  ["paymentMethod", "email"],
+  [],
+];
+
+const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  paystack: "Pay online with Paystack",
+  bank_transfer: "Bank transfer + WhatsApp proof",
+  pay_on_delivery: "Pay on delivery",
+  pay_on_pickup: "Pay on pickup",
+};
+
+const PAYMENT_NEXT_STEP: Record<PaymentMethod, string> = {
+  paystack: "You will go to Paystack to pay securely.",
+  bank_transfer: "Our bank details appear after you place the order.",
+  pay_on_delivery: "Pay when your order arrives.",
+  pay_on_pickup: "Pay when you collect at the boutique.",
+};
+
+const inputClass =
+  "mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none aria-[invalid=true]:border-rose-400";
+const labelClass = "block text-xs font-semibold text-[#111111]";
+const hintClass = "mt-1 text-[11px] text-[#6E6A63]";
+const errorClass = "mt-1 text-xs text-rose-700";
+
+function collectErrors(issues: Array<{ path: PropertyKey[]; message: string }>): FieldErrors {
+  const errors: FieldErrors = {};
+  for (const issue of issues) {
+    const key = issue.path[0] as keyof CheckoutFormValues | undefined;
+    if (key && !errors[key]) errors[key] = issue.message;
+  }
+  return errors;
+}
+
+function pickErrors(errors: FieldErrors, fields: Array<keyof CheckoutFormValues>): FieldErrors {
+  return Object.fromEntries(fields.filter((f) => errors[f]).map((f) => [f, errors[f]])) as FieldErrors;
+}
+
+/** The earliest step holding one of these errors, so the buyer is sent straight to it. */
+function firstStepWithError(errors: FieldErrors): number {
+  const index = STEP_FIELDS.findIndex((fields) => fields.some((f) => errors[f]));
+  return index === -1 ? LAST_STEP : index;
 }
 
 const emptySubscribe = () => () => {};
@@ -77,6 +143,8 @@ interface CheckoutDraft {
   addressEdited: boolean;
   deliveryNote: string;
   paymentMethod: PaymentMethod;
+  step?: number;
+  maxStep?: number;
 }
 
 interface CheckoutSaved {
@@ -133,13 +201,17 @@ export function CheckoutClient() {
   const addressChangedFromSaved = addressEdited && isSignedIn && addressDraft.trim() !== savedAddress.trim();
   const [deliveryNote, setDeliveryNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("paystack");
-  const [fieldErrors, setFieldErrors] = useState<
-    Partial<Record<keyof CheckoutFormValues, string>>
-  >({});
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submittedOrder, setSubmittedOrder] = useState<Order | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  // The furthest step reached, so the stepper can jump back and forth over finished steps.
+  const [maxStep, setMaxStep] = useState(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const topRef = useRef<HTMLElement>(null);
+  const stepMovedRef = useRef(false);
 
   // Restore the draft and last confirmation after mount, so server and browser render the same HTML.
   const restoredRef = useRef(false);
@@ -159,6 +231,11 @@ export function CheckoutClient() {
         setAddressEdited(d.addressEdited);
         setDeliveryNote(d.deliveryNote);
         setPaymentMethod(d.paymentMethod);
+        if (typeof d.step === "number") {
+          const restored = Math.max(0, Math.min(LAST_STEP, d.step));
+          setStep(restored);
+          setMaxStep(Math.max(restored, Math.min(LAST_STEP, d.maxStep ?? restored)));
+        }
       }
       if (saved.order) setSubmittedOrder(saved.order);
       restoredRef.current = true;
@@ -183,9 +260,20 @@ export function CheckoutClient() {
         addressEdited,
         deliveryNote,
         paymentMethod,
+        step,
+        maxStep,
       },
     });
-  }, [fullName, phone, email, fulfillmentType, chosenState, addressDraft, addressEdited, deliveryNote, paymentMethod]);
+  }, [fullName, phone, email, fulfillmentType, chosenState, addressDraft, addressEdited, deliveryNote, paymentMethod, step, maxStep]);
+
+  // On a step change, bring the step into view and move focus to its heading for keyboard and screen readers.
+  useEffect(() => {
+    if (!stepMovedRef.current) return;
+    stepMovedRef.current = false;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    topRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    headingRef.current?.focus({ preventScroll: true });
+  }, [step]);
 
   // Same-state means every item is sold from the delivery state. Only then can the buyer pay on delivery.
   const sameStateDelivery =
@@ -197,15 +285,32 @@ export function CheckoutClient() {
   const activePaymentMethod = resolvePaymentMethod(paymentMethod, fulfillmentType, sameStateDelivery);
 
   // Same-state fee only when every item is sold from the delivery state. The server sets the final fee.
-  const deliveryFeeKobo =
+  const previewFeeKobo =
     fulfillmentType === "pickup"
       ? 0
-      : (previewDeliveryFeeKobo(
+      : previewDeliveryFeeKobo(
           deliveryTable,
           deliveryState,
           items.map((item) => item.originState),
-        ) ?? 0);
+        );
+  const deliveryFeeKobo = previewFeeKobo ?? 0;
   const totalKobo = subtotalKobo + deliveryFeeKobo;
+  const deliveryFeeLabel =
+    fulfillmentType === "pickup"
+      ? "Free"
+      : !deliveryState
+        ? "Choose a state"
+        : previewFeeKobo === null
+          ? "Calculating…"
+          : previewFeeKobo === 0
+            ? "Free"
+            : formatNaira(previewFeeKobo);
+  const itemCount = items.reduce((count, item) => count + item.quantity, 0);
+
+  // Empty contact fields fall back to the signed-in customer's saved details.
+  const resolvedName = fullName.trim() || (isSignedIn ? savedName : "");
+  const resolvedPhone = phone.trim() || (isSignedIn ? savedPhone : "");
+  const resolvedEmail = email.trim() || (isSignedIn ? savedEmail : "");
 
   function handleFulfillmentChange(nextType: FulfillmentType) {
     setFulfillmentType(nextType);
@@ -223,31 +328,46 @@ export function CheckoutClient() {
     }
   }
 
-  async function handlePlaceOrder(event: React.FormEvent) {
+  function goToStep(index: number) {
+    const next = Math.max(0, Math.min(LAST_STEP, index));
+    setFieldErrors({});
+    setSubmitError(null);
+    stepMovedRef.current = true;
+    setStep(next);
+    setMaxStep((prev) => Math.max(prev, next));
+  }
+
+  /** Continue checks only the current step; Place order checks everything and returns to the first problem. */
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (items.length === 0 || isSubmitting) return;
 
-    // Empty contact fields fall back to the signed-in customer's saved details.
     const parsed = checkoutFormSchema.safeParse({
-      fullName: fullName.trim() || (isSignedIn ? savedName : ""),
-      phone: phone.trim() || (isSignedIn ? savedPhone : ""),
-      email: email.trim() || (isSignedIn ? savedEmail : ""),
+      fullName: resolvedName,
+      phone: resolvedPhone,
+      email: resolvedEmail,
       fulfillmentType,
       deliveryState,
       deliveryAddress: deliveryAddress.trim(),
       deliveryNote,
       paymentMethod: activePaymentMethod,
     });
+    const errors = parsed.success ? {} : collectErrors(parsed.error.issues);
+
+    if (step < LAST_STEP) {
+      const stepErrors = pickErrors(errors, STEP_FIELDS[step]);
+      if (Object.keys(stepErrors).length > 0) {
+        setFieldErrors(stepErrors);
+        return;
+      }
+      goToStep(step + 1);
+      return;
+    }
 
     if (!parsed.success) {
-      const nextErrors: Partial<Record<keyof CheckoutFormValues, string>> = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path[0] as keyof CheckoutFormValues | undefined;
-        if (key && !nextErrors[key]) {
-          nextErrors[key] = issue.message;
-        }
-      }
-      setFieldErrors(nextErrors);
+      const target = firstStepWithError(errors);
+      goToStep(target);
+      setFieldErrors(pickErrors(errors, STEP_FIELDS[target]));
       return;
     }
 
@@ -606,488 +726,537 @@ export function CheckoutClient() {
     );
   }
 
+  const deliveryLabel =
+    fulfillmentType === "pickup" ? "In-Store Pickup" : `Delivery to ${stateName(deliveryState) || "your state"}`;
+  const isLastStep = step === LAST_STEP;
+
   return (
     <main className="bg-surface">
-      {/* Header Band */}
-      <section className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-8 sm:py-10">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-          <h1 className="font-sans text-3xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-4xl">
-            Checkout
-          </h1>
-          <p className="mt-1.5 text-xs text-[#5D5952] sm:text-sm">
-            Complete your order for delivery to any state.
-          </p>
+      {/* Header band: title and progress */}
+      <section className="border-b border-[#ECE8E1] bg-[#F7F5F2]">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 className="font-sans text-3xl font-extrabold tracking-tight text-[#111111] uppercase sm:text-4xl">
+                Checkout
+              </h1>
+              <p className="mt-1.5 text-xs text-[#5D5952] sm:text-sm">Four quick steps to complete your order.</p>
+            </div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#6E6A63]">
+              <ShieldCheck className="h-4 w-4 text-[#111111]" aria-hidden />
+              Secure checkout
+            </p>
+          </div>
+          <div className="mt-7 max-w-3xl">
+            <CheckoutStepper steps={STEPS} current={step} maxReached={maxStep} onSelect={goToStep} />
+          </div>
         </div>
       </section>
 
-      {/* Main Two-Column Checkout Grid */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10">
-        <form
-          onSubmit={handlePlaceOrder}
-          noValidate
-          className="grid gap-8 lg:grid-cols-12 lg:items-start"
-        >
-          {/* Left Column: Customer, Fulfillment & Payment Cards */}
-          <div className="space-y-6 lg:col-span-7">
-            {/* 1. Contact Details Card */}
-            <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-sans text-base font-bold text-[#111111]">
-                  1. Contact Information
-                </h2>
-                <span className="text-[11px] font-medium text-[#6E6A63]">
-                  {isSignedIn ? "Signed in — saved details are used" : "Guest checkout — no account required"}
+      <section ref={topRef} className="mx-auto max-w-7xl scroll-mt-24 px-4 py-8 sm:px-6 sm:py-10 lg:px-10">
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
+          <div className="space-y-5 lg:col-span-7">
+            {/* Phone: the order summary folds away above the step */}
+            <details className="group rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] lg:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2 text-xs font-semibold text-[#111111]">
+                  <ShoppingBag className="h-4 w-4" aria-hidden />
+                  <span className="group-open:hidden">Show order summary</span>
+                  <span className="hidden group-open:inline">Hide order summary</span>
+                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
                 </span>
+                <span className="text-sm font-extrabold text-[#111111]">{formatNaira(totalKobo)}</span>
+              </summary>
+              <div className="border-t border-[#E4DFD6] px-5 pb-5">
+                <OrderSummary
+                  items={items}
+                  subtotalKobo={subtotalKobo}
+                  deliveryLabel={deliveryLabel}
+                  deliveryFeeLabel={deliveryFeeLabel}
+                  totalKobo={totalKobo}
+                />
               </div>
+            </details>
 
-              {isSignedIn && (
-                <p className="mt-2 text-[11px] text-[#6E6A63]">
-                  Your saved details appear in grey. Leave a field empty to use them, or type to change it for this order.
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="overflow-hidden rounded-2xl border border-[#ECE8E1] bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+            >
+              <header className="border-b border-[#ECE8E1] px-5 py-5 sm:px-7">
+                <p className="text-[11px] font-semibold tracking-[0.18em] text-[#6E6A63] uppercase">
+                  Step {step + 1} of {STEPS.length}
                 </p>
-              )}
-
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="fullName"
-                    className="block text-xs font-semibold text-[#111111]"
-                  >
-                    Full Name *
-                  </label>
-                  <input
-                    id="fullName"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder={isSignedIn && savedName ? savedName : "e.g. Chidinma Okafor"}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
-                  />
-                  {fieldErrors.fullName && (
-                    <p className="mt-1 text-xs text-rose-700">
-                      {fieldErrors.fullName}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="phone"
-                    className="block text-xs font-semibold text-[#111111]"
-                  >
-                    Phone / WhatsApp Number *
-                  </label>
-                  <input
-                    id="phone"
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder={isSignedIn && savedPhone ? savedPhone : "e.g. 0803 123 4567"}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
-                  />
-                  <p className="mt-1 text-[11px] text-[#6E6A63]">
-                    Used for delivery updates &amp; order tracking lookup.
-                  </p>
-                  {fieldErrors.phone && (
-                    <p className="mt-1 text-xs text-rose-700">
-                      {fieldErrors.phone}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="email"
-                    className="block text-xs font-semibold text-[#111111]"
-                  >
-                    Email Address{" "}
-                    {paymentMethod === "paystack" ? "*" : "(Optional)"}
-                  </label>
-                  <input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={isSignedIn && savedEmail ? savedEmail : "you@example.com"}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
-                  />
-                  {fieldErrors.email && (
-                    <p className="mt-1 text-xs text-rose-700">
-                      {fieldErrors.email}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Fulfillment Method Card */}
-            <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
-              <h2 className="font-sans text-base font-bold text-[#111111]">
-                2. Delivery Address
-              </h2>
-
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => handleFulfillmentChange("delivery")}
-                  className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
-                    fulfillmentType === "delivery"
-                      ? "border-[#111111] bg-[#F7F5F2]"
-                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
-                  }`}
+                <h2
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className="mt-1 font-sans text-xl font-extrabold tracking-tight text-[#111111] outline-none sm:text-2xl"
                 >
-                  <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                  <div>
-                    <p className="text-xs font-bold text-[#111111]">
-                      Delivery to Address
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#6E6A63]">
-                      Delivered to your state
-                    </p>
-                  </div>
-                </button>
+                  {STEPS[step].title}
+                </h2>
+                <p className="mt-1 text-xs text-[#6E6A63] sm:text-sm">{STEPS[step].description}</p>
+              </header>
 
-                {/* Hidden: In-Store Pickup option. Restore to show it at checkout.
-                <button
-                  type="button"
-                  onClick={() => handleFulfillmentChange("pickup")}
-                  className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
-                    fulfillmentType === "pickup"
-                      ? "border-[#111111] bg-[#F7F5F2]"
-                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
-                  }`}
-                >
-                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                  <div>
-                    <p className="text-xs font-bold text-[#111111]">
-                      In-Store Pickup (Free)
+              <div className="px-5 py-6 sm:px-7">
+                {/* Step 1: Contact */}
+                {step === 0 && (
+                  <div className="space-y-5">
+                    <p className="inline-flex rounded-full bg-[#F7F5F2] px-3 py-1 text-[11px] font-medium text-[#5D5952]">
+                      {isSignedIn
+                        ? "Signed in. Your saved details show in grey; leave a field empty to use them."
+                        : "Guest checkout. No account needed."}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#6E6A63]">
-                      Alaba Market, Lagos or Ogbete Main Market, Enugu
-                    </p>
-                  </div>
-                </button>
-                */}
-              </div>
 
-              {fulfillmentType === "delivery" ? (
-                <div className="mt-5 space-y-4">
-                  <div>
-                    <label
-                      htmlFor="deliveryState"
-                      className="block text-xs font-semibold text-[#111111]"
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <label htmlFor="fullName" className={labelClass}>
+                          Full name *
+                        </label>
+                        <input
+                          id="fullName"
+                          type="text"
+                          autoComplete="name"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder={isSignedIn && savedName ? savedName : "e.g. Chidinma Okafor"}
+                          aria-invalid={!!fieldErrors.fullName}
+                          aria-describedby={fieldErrors.fullName ? "fullName-error" : undefined}
+                          className={inputClass}
+                        />
+                        {fieldErrors.fullName && (
+                          <p id="fullName-error" className={errorClass}>
+                            {fieldErrors.fullName}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label htmlFor="phone" className={labelClass}>
+                          Phone / WhatsApp number *
+                        </label>
+                        <input
+                          id="phone"
+                          type="tel"
+                          autoComplete="tel"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder={isSignedIn && savedPhone ? savedPhone : "e.g. 0803 123 4567"}
+                          aria-invalid={!!fieldErrors.phone}
+                          aria-describedby="phone-hint"
+                          className={inputClass}
+                        />
+                        <p id="phone-hint" className={hintClass}>
+                          {fieldErrors.phone ? (
+                            <span className="text-rose-700">{fieldErrors.phone}</span>
+                          ) : (
+                            "For delivery updates and order tracking."
+                          )}
+                        </p>
+                      </div>
+
+                      <div>
+                        <label htmlFor="email" className={labelClass}>
+                          Email address {paymentMethod === "paystack" ? "*" : "(optional)"}
+                        </label>
+                        <input
+                          id="email"
+                          type="email"
+                          autoComplete="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder={isSignedIn && savedEmail ? savedEmail : "you@example.com"}
+                          aria-invalid={!!fieldErrors.email}
+                          aria-describedby="email-hint"
+                          className={inputClass}
+                        />
+                        <p id="email-hint" className={hintClass}>
+                          {fieldErrors.email ? (
+                            <span className="text-rose-700">{fieldErrors.email}</span>
+                          ) : (
+                            "Your receipt is sent here."
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 2: Delivery */}
+                {step === 1 && (
+                  <div className="space-y-5">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => handleFulfillmentChange("delivery")}
+                        aria-pressed={fulfillmentType === "delivery"}
+                        className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+                          fulfillmentType === "delivery"
+                            ? "border-[#111111] bg-[#F7F5F2]"
+                            : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                        }`}
+                      >
+                        <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden />
+                        <div className="flex-1">
+                          <p className="text-xs font-bold text-[#111111]">Delivery to address</p>
+                          <p className="mt-0.5 text-[11px] text-[#6E6A63]">Delivered to your state</p>
+                        </div>
+                        <SelectDot selected={fulfillmentType === "delivery"} />
+                      </button>
+
+                      {/* Hidden: In-Store Pickup option. Restore to show it at checkout.
+                      <button
+                        type="button"
+                        onClick={() => handleFulfillmentChange("pickup")}
+                        aria-pressed={fulfillmentType === "pickup"}
+                        className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+                          fulfillmentType === "pickup"
+                            ? "border-[#111111] bg-[#F7F5F2]"
+                            : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                        }`}
+                      >
+                        <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                        <div className="flex-1">
+                          <p className="text-xs font-bold text-[#111111]">In-Store Pickup (Free)</p>
+                          <p className="mt-0.5 text-[11px] text-[#6E6A63]">
+                            Alaba Market, Lagos or Ogbete Main Market, Enugu
+                          </p>
+                        </div>
+                        <SelectDot selected={fulfillmentType === "pickup"} />
+                      </button>
+                      */}
+                    </div>
+
+                    {fulfillmentType === "delivery" ? (
+                      <div className="space-y-4">
+                        <div>
+                          <label htmlFor="deliveryState" className={labelClass}>
+                            Delivery state *
+                          </label>
+                          <select
+                            id="deliveryState"
+                            value={deliveryState}
+                            onChange={(e) => setChosenState(e.target.value)}
+                            aria-invalid={!!fieldErrors.deliveryState}
+                            aria-describedby="deliveryState-hint"
+                            className={inputClass}
+                          >
+                            <option value="">Select the state you are delivering to</option>
+                            {NIGERIAN_STATES.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </select>
+                          <p id="deliveryState-hint" className={hintClass}>
+                            {fieldErrors.deliveryState ? (
+                              <span className="text-rose-700">{fieldErrors.deliveryState}</span>
+                            ) : deliveryState ? (
+                              <>
+                                Delivery fee to {stateName(deliveryState)}:{" "}
+                                <span className="font-semibold text-[#111111]">{deliveryFeeLabel}</span>
+                              </>
+                            ) : (
+                              "The delivery fee depends on the state."
+                            )}
+                          </p>
+                        </div>
+
+                        <div>
+                          <label htmlFor="deliveryAddress" className={labelClass}>
+                            Street address and landmark *
+                          </label>
+                          <input
+                            id="deliveryAddress"
+                            type="text"
+                            autoComplete="street-address"
+                            value={deliveryAddress}
+                            onChange={(e) => {
+                              setAddressDraft(e.target.value);
+                              setAddressEdited(true);
+                            }}
+                            placeholder="e.g. 14 Chime Avenue, Ikeja (near the filling station)"
+                            aria-invalid={!!fieldErrors.deliveryAddress}
+                            aria-describedby="deliveryAddress-hint"
+                            className={inputClass}
+                          />
+                          <p id="deliveryAddress-hint" className={hintClass}>
+                            {fieldErrors.deliveryAddress ? (
+                              <span className="text-rose-700">{fieldErrors.deliveryAddress}</span>
+                            ) : !isSignedIn ? (
+                              "Include a landmark so the rider finds you easily."
+                            ) : savedAddress && !addressEdited ? (
+                              "From your account. You can change it for this order."
+                            ) : addressChangedFromSaved ? (
+                              "This will also replace your saved address."
+                            ) : (
+                              "Include a landmark so the rider finds you easily."
+                            )}
+                          </p>
+                        </div>
+
+                        <div>
+                          <label htmlFor="deliveryNote" className={labelClass}>
+                            Note for the rider <span className="font-normal text-[#6E6A63]">(optional)</span>
+                          </label>
+                          <input
+                            id="deliveryNote"
+                            type="text"
+                            value={deliveryNote}
+                            onChange={(e) => setDeliveryNote(e.target.value)}
+                            placeholder="Preferred bus park, call before arrival, gate code…"
+                            className={inputClass}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid gap-4 rounded-xl border border-[#ECE8E1] bg-[#F7F5F2] p-4 sm:grid-cols-2">
+                        <div className="flex items-start gap-2.5">
+                          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden />
+                          <div>
+                            <p className="text-[11px] text-[#6E6A63]">Pickup address</p>
+                            <p className="text-xs font-semibold text-[#111111]">
+                              {STORE_INFO.address.street}, {STORE_INFO.address.city}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-2.5">
+                          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden />
+                          <div>
+                            <p className="text-[11px] text-[#6E6A63]">Pickup hours</p>
+                            <p className="text-xs font-semibold text-[#111111]">Mon–Sat, 8:00 AM – 4:00 PM</p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-2.5">
+                          <Accessibility className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden />
+                          <div>
+                            <p className="text-[11px] text-[#6E6A63]">Accessibility</p>
+                            <p className="text-xs font-semibold text-[#111111]">Wheelchair-friendly entrance</p>
+                          </div>
+                        </div>
+                        <div className="flex items-start gap-2.5">
+                          <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden />
+                          <div>
+                            <p className="text-[11px] text-[#6E6A63]">Pickup fee</p>
+                            <p className="text-xs font-semibold text-[#111111]">Free (₦0)</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Step 3: Payment */}
+                {step === 2 && (
+                  <div className="space-y-3">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod("paystack")}
+                      aria-pressed={activePaymentMethod === "paystack"}
+                      className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
+                        activePaymentMethod === "paystack"
+                          ? "border-[#111111] bg-[#F7F5F2]"
+                          : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                      }`}
                     >
-                      Delivery State *
-                    </label>
-                    <select
-                      id="deliveryState"
-                      value={deliveryState}
-                      onChange={(e) => setChosenState(e.target.value)}
-                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] focus:border-[#111111] focus:bg-white focus:outline-none"
+                      <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden />
+                      <div className="flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-[#111111] sm:text-sm">Pay online with Paystack</span>
+                          <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                            Instant
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#6E6A63]">Debit card, bank transfer or USSD, paid securely.</p>
+                      </div>
+                      <SelectDot selected={activePaymentMethod === "paystack"} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod("bank_transfer")}
+                      aria-pressed={activePaymentMethod === "bank_transfer"}
+                      className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
+                        activePaymentMethod === "bank_transfer"
+                          ? "border-[#111111] bg-[#F7F5F2]"
+                          : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                      }`}
                     >
-                      <option value="">Select the state you are delivering to</option>
-                      {NIGERIAN_STATES.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                    {deliveryState && (
-                      <p className="mt-2 text-xs text-[#5D5952]">
-                        {`Delivery fee to ${stateName(deliveryState)}: ${formatNaira(deliveryFeeKobo)}`}
+                      <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" aria-hidden />
+                      <div className="flex-1">
+                        <span className="text-xs font-bold text-[#111111] sm:text-sm">
+                          Direct bank transfer + WhatsApp proof
+                        </span>
+                        <p className="mt-1 text-xs text-[#6E6A63]">
+                          Reserve your items, transfer directly, and send the receipt to {STORE_INFO.phoneDisplay}.
+                        </p>
+                      </div>
+                      <SelectDot selected={activePaymentMethod === "bank_transfer"} />
+                    </button>
+
+                    {/* Hidden: Pay on Delivery and Pay on Pickup. Restore to show these options at checkout.
+                    <button
+                      type="button"
+                      disabled={!sameStateDelivery}
+                      onClick={() => setPaymentMethod("pay_on_delivery")}
+                      aria-pressed={activePaymentMethod === "pay_on_delivery"}
+                      className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
+                        activePaymentMethod === "pay_on_delivery"
+                          ? "border-[#111111] bg-[#F7F5F2]"
+                          : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                      } disabled:cursor-not-allowed disabled:opacity-45`}
+                    >
+                      <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                      <div className="flex-1">
+                        <span className="text-xs font-bold text-[#111111] sm:text-sm">Pay on Delivery</span>
+                        <p className="mt-1 text-xs text-[#6E6A63]">
+                          {fulfillmentType !== "delivery"
+                            ? "Switch fulfillment above to Delivery to enable."
+                            : sameStateDelivery
+                              ? "Pay by cash or transfer when your order is delivered to you."
+                              : "Only available when every item is sold in the state you are delivering to."}
+                        </p>
+                      </div>
+                      <SelectDot selected={activePaymentMethod === "pay_on_delivery"} />
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={fulfillmentType !== "pickup"}
+                      onClick={() => setPaymentMethod("pay_on_pickup")}
+                      aria-pressed={activePaymentMethod === "pay_on_pickup"}
+                      className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
+                        activePaymentMethod === "pay_on_pickup"
+                          ? "border-[#111111] bg-[#F7F5F2]"
+                          : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
+                      } disabled:cursor-not-allowed disabled:opacity-45`}
+                    >
+                      <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
+                      <div className="flex-1">
+                        <span className="text-xs font-bold text-[#111111] sm:text-sm">Pay on Pickup (at our boutique)</span>
+                        <p className="mt-1 text-xs text-[#6E6A63]">
+                          {fulfillmentType === "pickup"
+                            ? "Pay by cash or transfer when collecting your items at our shop."
+                            : "Switch fulfillment above to In-Store Pickup to enable."}
+                        </p>
+                      </div>
+                      <SelectDot selected={activePaymentMethod === "pay_on_pickup"} />
+                    </button>
+                    */}
+
+                    {fieldErrors.paymentMethod && <p className={errorClass}>{fieldErrors.paymentMethod}</p>}
+                    {fieldErrors.email && (
+                      <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                        {fieldErrors.email}.{" "}
+                        <button type="button" onClick={() => goToStep(0)} className="font-semibold underline">
+                          Add your email
+                        </button>
                       </p>
                     )}
-                    {fieldErrors.deliveryState && (
-                      <p className="mt-1 text-xs text-rose-700">{fieldErrors.deliveryState}</p>
+                  </div>
+                )}
+
+                {/* Step 4: Review */}
+                {isLastStep && (
+                  <div className="space-y-5">
+                    <div className="divide-y divide-[#ECE8E1] rounded-xl border border-[#ECE8E1]">
+                      <ReviewSection title="Contact" onEdit={() => goToStep(0)}>
+                        <p className="font-semibold">{resolvedName}</p>
+                        <p className="text-[#5D5952]">{resolvedPhone}</p>
+                        {resolvedEmail && <p className="text-[#5D5952]">{resolvedEmail}</p>}
+                      </ReviewSection>
+                      <ReviewSection title={fulfillmentType === "pickup" ? "Pickup" : "Delivery"} onEdit={() => goToStep(1)}>
+                        {fulfillmentType === "pickup" ? (
+                          <p>
+                            {STORE_INFO.address.street}, {STORE_INFO.address.city}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="font-semibold">{stateName(deliveryState)}</p>
+                            <p className="text-[#5D5952]">{deliveryAddress}</p>
+                            {deliveryNote.trim() && <p className="text-[#6E6A63] italic">“{deliveryNote.trim()}”</p>}
+                          </>
+                        )}
+                      </ReviewSection>
+                      <ReviewSection title="Payment" onEdit={() => goToStep(2)}>
+                        <p className="font-semibold">{PAYMENT_LABELS[activePaymentMethod]}</p>
+                        <p className="text-[#5D5952]">{PAYMENT_NEXT_STEP[activePaymentMethod]}</p>
+                      </ReviewSection>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-xl bg-[#F7F5F2] px-4 py-3.5">
+                      <span className="text-sm font-semibold text-[#111111]">Total to pay</span>
+                      <span className="text-lg font-extrabold text-[#111111]">{formatNaira(totalKobo)}</span>
+                    </div>
+
+                    {submitError && (
+                      <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+                        {submitError}
+                      </p>
                     )}
                   </div>
-
-                  <div>
-                    <label
-                      htmlFor="deliveryAddress"
-                      className="block text-xs font-semibold text-[#111111]"
-                    >
-                      Delivery Street Address &amp; Landmark *
-                    </label>
-                    <input
-                      id="deliveryAddress"
-                      type="text"
-                      value={deliveryAddress}
-                      onChange={(e) => {
-                        setAddressDraft(e.target.value);
-                        setAddressEdited(true);
-                      }}
-                      placeholder="e.g. 14 Chime Avenue, Ikeja, Lagos (near..."
-                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
-                    />
-                    {fieldErrors.deliveryAddress && (
-                      <p className="mt-1 text-xs text-rose-700">
-                        {fieldErrors.deliveryAddress}
-                      </p>
-                    )}
-                    <p className="mt-1 text-[11px] text-[#6E6A63]">
-                      {!isSignedIn
-                        ? "Edit this address for this order."
-                        : savedAddress && !addressEdited
-                          ? "From your account. You can change it for this order."
-                          : addressChangedFromSaved
-                            ? "This will also replace your saved address."
-                            : "Edit this address for this order."}
-                    </p>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="deliveryNote"
-                      className="block text-xs font-semibold text-[#111111]"
-                    >
-                      Rider / Waybill Note (Optional)
-                    </label>
-                    <input
-                      id="deliveryNote"
-                      type="text"
-                      value={deliveryNote}
-                      onChange={(e) => setDeliveryNote(e.target.value)}
-                      placeholder="Preferred bus park, call before arrival, gate code..."
-                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DED9D0] bg-[#F7F5F2] px-4 text-sm text-[#111111] placeholder:text-[#9E9990] focus:border-[#111111] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                </div>
-              ) : (
-                /* 2x2 Pickup Info Card matching attached design language */
-                <div className="mt-5 grid gap-4 rounded-xl border border-[#ECE8E1] bg-[#F7F5F2] p-4 sm:grid-cols-2">
-                  <div className="flex items-start gap-2.5">
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                    <div>
-                      <p className="text-[11px] text-[#6E6A63]">
-                        Pickup Address
-                      </p>
-                      <p className="text-xs font-semibold text-[#111111]">
-                        {STORE_INFO.address.street}, {STORE_INFO.address.city}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                    <div>
-                      <p className="text-[11px] text-[#6E6A63]">
-                        Pickup Hours
-                      </p>
-                      <p className="text-xs font-semibold text-[#111111]">
-                        Mon–Sat, 8:00 AM – 4:00 PM
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Accessibility className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                    <div>
-                      <p className="text-[11px] text-[#6E6A63]">
-                        Accessibility
-                      </p>
-                      <p className="text-xs font-semibold text-[#111111]">
-                        Wheelchair-friendly entrance
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <Package className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                    <div>
-                      <p className="text-[11px] text-[#6E6A63]">Pickup Fee</p>
-                      <p className="text-xs font-semibold text-[#111111]">
-                        Free (₦0)
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* 3. Payment Method Card */}
-            <div className="rounded-2xl border border-[#ECE8E1] bg-surface p-6">
-              <h2 className="font-sans text-base font-bold text-[#111111]">
-                3. Payment Method
-              </h2>
-
-              <div className="mt-4 space-y-3">
-                {/* Paystack (card, bank, USSD) */}
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("paystack")}
-                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
-                    activePaymentMethod === "paystack"
-                      ? "border-[#111111] bg-[#F7F5F2]"
-                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
-                  }`}
-                >
-                  <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#111111] sm:text-sm">
-                        Pay Online with Paystack
-                      </span>
-                      <span className="rounded-full bg-[#111111] px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                        Instant
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-[#6E6A63]">
-                      Pay securely with Debit Card, Bank Transfer, or USSD.
-                    </p>
-                  </div>
-                </button>
-
-                {/* Bank Transfer + WhatsApp */}
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("bank_transfer")}
-                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
-                    activePaymentMethod === "bank_transfer"
-                      ? "border-[#111111] bg-[#F7F5F2]"
-                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
-                  } disabled:cursor-not-allowed disabled:opacity-45`}
-                >
-                  <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                  <div className="flex-1">
-                    <span className="text-xs font-bold text-[#111111] sm:text-sm">
-                      Direct Bank Transfer + WhatsApp Proof
-                    </span>
-                    <p className="mt-1 text-xs text-[#6E6A63]">
-                      Reserve your items, transfer directly, and send receipt to{" "}
-                      {STORE_INFO.phoneDisplay}.
-                    </p>
-                  </div>
-                </button>
-
-              {/* Hidden: Pay on Delivery and Pay on Pickup. Restore to show these options at checkout.
-                <button
-                  type="button"
-                  disabled={!sameStateDelivery}
-                  onClick={() => setPaymentMethod("pay_on_delivery")}
-                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
-                    activePaymentMethod === "pay_on_delivery"
-                      ? "border-[#111111] bg-[#F7F5F2]"
-                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
-                  } disabled:cursor-not-allowed disabled:opacity-45`}
-                >
-                  <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                  <div className="flex-1">
-                    <span className="text-xs font-bold text-[#111111] sm:text-sm">Pay on Delivery</span>
-                    <p className="mt-1 text-xs text-[#6E6A63]">
-                      {fulfillmentType !== "delivery"
-                        ? "Switch fulfillment above to Delivery to enable."
-                        : sameStateDelivery
-                          ? "Pay by cash or transfer when your order is delivered to you."
-                          : "Only available when every item is sold in the state you are delivering to."}
-                    </p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={fulfillmentType !== "pickup"}
-                  onClick={() => setPaymentMethod("pay_on_pickup")}
-                  className={`flex w-full items-start gap-3.5 rounded-xl border p-4 text-left transition ${
-                    activePaymentMethod === "pay_on_pickup"
-                      ? "border-[#111111] bg-[#F7F5F2]"
-                      : "border-[#DED9D0] bg-white hover:border-[#111111]/60"
-                  } disabled:cursor-not-allowed disabled:opacity-45`}
-                >
-                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-[#111111]" />
-                  <div className="flex-1">
-                    <span className="text-xs font-bold text-[#111111] sm:text-sm">
-                      Pay on Pickup (at our boutique)
-                    </span>
-                    <p className="mt-1 text-xs text-[#6E6A63]">
-                      {fulfillmentType === "pickup"
-                        ? "Pay by cash or transfer when collecting your items at our shop."
-                        : "Switch fulfillment above to In-Store Pickup to enable."}
-                    </p>
-                  </div>
-                </button>
-              */}
+                )}
               </div>
 
-              {fieldErrors.paymentMethod && (
-                <p className="mt-2 text-xs text-rose-700">
-                  {fieldErrors.paymentMethod}
-                </p>
-              )}
-            </div>
+              {/* Step navigation */}
+              <footer className="flex flex-col-reverse gap-3 border-t border-[#ECE8E1] bg-[#FBFAF8] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+                {step > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => goToStep(step - 1)}
+                    disabled={isSubmitting}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-[#111111] transition hover:bg-[#F1EEE8] disabled:opacity-40"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                    Back to {STEPS[step - 1].title.toLowerCase()}
+                  </button>
+                ) : (
+                  <Link
+                    href="/shop"
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-[#111111] transition hover:bg-[#F1EEE8]"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                    Continue shopping
+                  </Link>
+                )}
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#111111] px-7 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] disabled:opacity-60 sm:min-w-[15rem]"
+                >
+                  {isLastStep
+                    ? isSubmitting
+                      ? "Placing order…"
+                      : `Place order · ${formatNaira(totalKobo)}`
+                    : `Continue to ${STEPS[step + 1].title.toLowerCase()}`}
+                  {!isSubmitting && <ArrowRight className="h-4 w-4" aria-hidden />}
+                </button>
+              </footer>
+            </form>
           </div>
 
-          {/* Right Column: Sticky Order Summary */}
-          <aside className="rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] p-6 lg:sticky lg:top-24 lg:col-span-5">
-            <h2 className="font-sans text-base font-bold text-[#111111]">
-              Order Summary
-            </h2>
-
-            <ul className="mt-4 divide-y divide-[#E4DFD6]">
-              {items.map((item) => (
-                <li key={item.sku} className="flex items-center gap-3.5 py-3.5">
-                  <div className="relative h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-[#EFEDE8]">
-                    <Image
-                      src={item.imageUrl}
-                      alt={item.name}
-                      fill
-                      sizes="56px"
-                      className="object-cover"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-[#111111] sm:text-sm">
-                      {item.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#6E6A63]">
-                      {item.color} · Size {item.size} × {item.quantity}
-                    </p>
-                  </div>
-                  <span className="text-xs font-semibold text-[#111111] sm:text-sm">
-                    {formatNaira(item.unitPriceKobo * item.quantity)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-4 space-y-2 border-t border-[#E4DFD6] pt-4 text-xs sm:text-sm">
-              <div className="flex justify-between text-[#5D5952]">
-                <span>Subtotal</span>
-                <span>{formatNaira(subtotalKobo)}</span>
-              </div>
-              <div className="flex justify-between text-[#5D5952]">
-                <span>
-                  {fulfillmentType === "pickup"
-                    ? "In-Store Pickup"
-                    : `Delivery to ${stateName(deliveryState) || "your state"}`}
-                </span>
-                <span>
-                  {deliveryFeeKobo === 0 ? "Free" : formatNaira(deliveryFeeKobo)}
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-[#E4DFD6] pt-3 text-base font-extrabold text-[#111111]">
-                <span>Total</span>
-                <span>{formatNaira(totalKobo)}</span>
-              </div>
+          {/* Desktop: order summary beside the steps */}
+          <aside className="hidden rounded-2xl border border-[#ECE8E1] bg-[#F7F5F2] p-6 lg:sticky lg:top-24 lg:col-span-5 lg:block">
+            <div className="flex items-center justify-between">
+              <h2 className="font-sans text-base font-bold text-[#111111]">Order summary</h2>
+              <span className="text-xs text-[#6E6A63]">
+                {itemCount} {itemCount === 1 ? "item" : "items"}
+              </span>
             </div>
-
-            {submitError && (
-              <p role="alert" className="mt-4 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
-                {submitError}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#111111] px-6 text-xs font-semibold tracking-wider text-white uppercase transition hover:bg-[#2A2A2A] disabled:opacity-60"
-            >
-              {isSubmitting ? "Placing order…" : `Place Order — ${formatNaira(totalKobo)}`}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-
-            <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-[#6E6A63]">
-              <ShieldCheck className="h-4 w-4 text-[#111111]" />
-              <span>Includes live order &amp; delivery tracking</span>
+            <div className="mt-2">
+              <OrderSummary
+                items={items}
+                subtotalKobo={subtotalKobo}
+                deliveryLabel={deliveryLabel}
+                deliveryFeeLabel={deliveryFeeLabel}
+                totalKobo={totalKobo}
+              />
+            </div>
+            <div className="mt-5 flex items-center gap-2 border-t border-[#E4DFD6] pt-4 text-[11px] text-[#6E6A63]">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#111111]" aria-hidden />
+              <span>Secure payment, with live order and delivery tracking.</span>
             </div>
           </aside>
-        </form>
+        </div>
       </section>
     </main>
   );
