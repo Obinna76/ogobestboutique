@@ -170,14 +170,8 @@ export function ProductDetailClient({
 
   return (
     <main className="bg-surface">
-      {/* Subtle Top Breadcrumb Band */}
-      <div className="border-b border-[#ECE8E1] bg-[#F7F5F2] py-4">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-        </div>
-      </div>
-
       {/* Main Product Section */}
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-10">
+      <section className="mx-auto max-w-7xl px-4 pt-6 pb-10 sm:px-6 sm:pt-8 sm:pb-14 lg:px-10">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
           {/* Left: Gallery */}
           <div className="lg:col-span-6">
